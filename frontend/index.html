@@ -1,0 +1,1009 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart Parking Management & Allocation System | K.R. Mangalam University</title>
+    <!-- Fonts & Icons -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="/static/css/styles.css">
+</head>
+<body>
+
+    <!-- App Header -->
+    <header class="app-header">
+        <div class="header-top">
+            <div class="brand-wrapper">
+                <div class="brand-logo">
+                    <i class="fas fa-parking"></i>
+                </div>
+                <div class="brand-info">
+                    <h1>Smart Parking Management & Allocation System</h1>
+                    <p>Database Management System (ETCCMS304) Capstone • K.R. Mangalam University</p>
+                </div>
+            </div>
+
+            <div class="header-badges">
+                <div class="university-tag">
+                    <i class="fas fa-graduation-cap"></i>
+                    <span>B.Tech CSE Core • Sem III</span>
+                </div>
+                <div class="badge-item avail">
+                    <span class="num" id="badgeAvailable">0</span>
+                    <span class="lbl">Available</span>
+                </div>
+                <div class="badge-item occ">
+                    <span class="num" id="badgeOccupied">0</span>
+                    <span class="lbl">Occupied</span>
+                </div>
+                <div class="badge-item rev">
+                    <span class="num" id="badgeRevenue">₹0</span>
+                    <span class="lbl">Revenue</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Navigation Tabs -->
+        <nav class="nav-bar">
+            <button class="nav-tab active" data-tab="tab-dashboard"><i class="fas fa-th-large"></i> 1. Live Grid</button>
+            <button class="nav-tab" data-tab="tab-reserve"><i class="fas fa-calendar-check"></i> 2. Reserve & Allocate</button>
+            <button class="nav-tab" data-tab="tab-gates"><i class="fas fa-torii-gate"></i> 3. Gate Control</button>
+            <button class="nav-tab" data-tab="tab-visitors"><i class="fas fa-id-badge"></i> 4. Visitor Passes</button>
+            <button class="nav-tab" data-tab="tab-violations"><i class="fas fa-exclamation-triangle"></i> 5. Violations & Fines</button>
+            <button class="nav-tab" data-tab="tab-analytics"><i class="fas fa-chart-line"></i> 6. Analytics & SQL</button>
+            <button class="nav-tab" data-tab="tab-nosql"><i class="fas fa-leaf"></i> 7. MongoDB NoSQL</button>
+            <button class="nav-tab" data-tab="tab-security"><i class="fas fa-shield-alt"></i> 8. Security & RBAC</button>
+            <button class="nav-tab" data-tab="tab-database"><i class="fas fa-database"></i> 9. Database (300 Rows)</button>
+        </nav>
+    </header>
+
+    <!-- Main Content Container -->
+    <main class="main-content">
+
+        <!-- ============================================================ -->
+        <!-- TAB 1: Live Parking Grid & Dashboard                         -->
+        <!-- ============================================================ -->
+        <section id="tab-dashboard" class="tab-pane active">
+            <div class="section-header">
+                <div>
+                    <h2><i class="fas fa-layer-group text-blue"></i> Real-Time Parking Availability Dashboard</h2>
+                    <p>Live 2D visualization backed by the <code>current_availability</code> SQL view across 5 campus parking zones.</p>
+                </div>
+                <div>
+                    <button class="btn btn-primary" onclick="loadDashboard()"><i class="fas fa-sync-alt"></i> Refresh Status</button>
+                </div>
+            </div>
+
+            <!-- Quick Metrics -->
+            <div class="grid-4" style="margin-bottom: 1.5rem;">
+                <div class="card">
+                    <div class="card-title"><span>Total Slots</span> <i class="fas fa-parking text-blue"></i></div>
+                    <div style="font-size: 1.75rem; font-weight: 700;" id="statTotalSlots">85</div>
+                    <p style="font-size: 0.75rem; color: var(--text-muted); margin-top: 0.25rem;">17 slots across 5 designated zones</p>
+                </div>
+                <div class="card">
+                    <div class="card-title"><span>Available Now</span> <i class="fas fa-check-circle" style="color:var(--status-available);"></i></div>
+                    <div style="font-size: 1.75rem; font-weight: 700; color: var(--status-available);" id="statAvailableSlots">0</div>
+                    <p style="font-size: 0.75rem; color: var(--text-muted); margin-top: 0.25rem;">Ready for allocation or walk-in</p>
+                </div>
+                <div class="card">
+                    <div class="card-title"><span>Vehicles Parked</span> <i class="fas fa-car-side" style="color:var(--status-occupied);"></i></div>
+                    <div style="font-size: 1.75rem; font-weight: 700; color: var(--status-occupied);" id="statActiveParked">0</div>
+                    <p style="font-size: 0.75rem; color: var(--text-muted); margin-top: 0.25rem;">Active check-ins at entry gates</p>
+                </div>
+                <div class="card">
+                    <div class="card-title"><span>Active Passes & Violations</span> <i class="fas fa-shield-alt" style="color:var(--accent-amber);"></i></div>
+                    <div style="font-size: 1.75rem; font-weight: 700; color: var(--accent-amber);">
+                        <span id="statActivePasses">0</span> <small style="font-size:0.9rem; color:var(--text-muted);">Passes</small> / 
+                        <span id="statOpenViolations" style="color:var(--status-occupied);">0</span> <small style="font-size:0.9rem; color:var(--text-muted);">Open</small>
+                    </div>
+                    <p style="font-size: 0.75rem; color: var(--text-muted); margin-top: 0.25rem;">FR8 & FR9 real-time status</p>
+                </div>
+            </div>
+
+            <!-- Parking Lot 2D Grid Visualizer -->
+            <div class="parking-lot-container">
+                <div class="parking-controls">
+                    <div class="legend-wrapper">
+                        <div class="legend-item"><span class="legend-dot avail"></span> Available</div>
+                        <div class="legend-item"><span class="legend-dot occ"></span> Occupied</div>
+                        <div class="legend-item"><span class="legend-dot res"></span> Reserved</div>
+                        <div class="legend-item"><span class="legend-dot mnt"></span> Maintenance</div>
+                    </div>
+                    <div style="display:flex; gap:0.75rem; align-items:center;">
+                        <select id="filterZoneSelect" class="form-control" style="width: 180px;" onchange="renderParkingLot(currentZones, currentSlots)">
+                            <option value="all">All Zones (5)</option>
+                            <option value="1">Academic Block</option>
+                            <option value="2">Administration</option>
+                            <option value="3">Residence</option>
+                            <option value="4">Sports Complex</option>
+                            <option value="5">Library Block</option>
+                        </select>
+                        <select id="filterTypeSelect" class="form-control" style="width: 150px;" onchange="renderParkingLot(currentZones, currentSlots)">
+                            <option value="all">All Types</option>
+                            <option value="Car">Car</option>
+                            <option value="Bike">Bike</option>
+                            <option value="EV">EV</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- 2D Slot Visualizer Output -->
+                <div id="zonesGridContainer"></div>
+            </div>
+        </section>
+
+        <!-- ============================================================ -->
+        <!-- TAB 2: Reservations & Dynamic Allocation                     -->
+        <!-- ============================================================ -->
+        <section id="tab-reserve" class="tab-pane">
+            <div class="section-header">
+                <div>
+                    <h2><i class="fas fa-calendar-check text-blue"></i> Slot Reservation & Dynamic Allocation</h2>
+                    <p>FR5: Booking Management • FR6: Stored Procedure <code>sp_allocate_slot</code> with Concurrency Safety</p>
+                </div>
+            </div>
+
+            <div class="grid-2" style="margin-bottom: 2rem;">
+                <!-- 1-Click Dynamic Allocation -->
+                <div class="card">
+                    <div class="card-title">
+                        <span><i class="fas fa-magic" style="color:var(--accent-purple);"></i> Dynamic Allocation (sp_allocate_slot)</span>
+                        <span class="status-pill Available">Procedure 10a</span>
+                    </div>
+                    <p style="font-size:0.8rem; color:var(--text-secondary); margin-bottom:1rem;">
+                        Automatically finds an available slot matching vehicle type with row-level locking (<code>SELECT ... FOR UPDATE</code>) to prevent concurrency collisions.
+                    </p>
+                    <form onsubmit="handleDynamicAllocation(event)">
+                        <div class="form-group">
+                            <label>Select User</label>
+                            <select id="dynUserSelect" class="form-control" required></select>
+                        </div>
+                        <div class="form-group">
+                            <label>Registered Vehicle</label>
+                            <select id="dynVehicleSelect" class="form-control" required></select>
+                        </div>
+                        <div class="grid-2" style="gap:0.75rem;">
+                            <div class="form-group">
+                                <label>Target Zone</label>
+                                <select id="dynZoneSelect" class="form-control" required></select>
+                            </div>
+                            <div class="form-group">
+                                <label>Vehicle Type</label>
+                                <select id="dynVehType" class="form-control" required>
+                                    <option value="Car">Car</option>
+                                    <option value="Bike">Bike</option>
+                                    <option value="EV">EV</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label>End Time</label>
+                            <input type="datetime-local" id="dynEndTime" class="form-control" required>
+                        </div>
+                        <button type="submit" class="btn btn-primary" style="width:100%;">
+                            <i class="fas fa-bolt"></i> Run sp_allocate_slot
+                        </button>
+                    </form>
+                </div>
+
+                <!-- Manual Slot Reservation -->
+                <div class="card">
+                    <div class="card-title">
+                        <span><i class="fas fa-hand-pointer text-blue"></i> Manual Slot Reservation</span>
+                        <span class="status-pill Booked">FR5 & BR8/BR9</span>
+                    </div>
+                    <p style="font-size:0.8rem; color:var(--text-secondary); margin-bottom:1rem;">
+                        Book a designated slot. Enforces <code>CHECK(end_time > start_time)</code> and time-overlap prevention.
+                    </p>
+                    <form onsubmit="handleManualReservation(event)">
+                        <div class="form-group">
+                            <label>User</label>
+                            <select id="resUserSelect" class="form-control" required></select>
+                        </div>
+                        <div class="form-group">
+                            <label>Vehicle</label>
+                            <select id="resVehicleSelect" class="form-control" required></select>
+                        </div>
+                        <div class="grid-2" style="gap:0.75rem;">
+                            <div class="form-group">
+                                <label>Zone</label>
+                                <select id="resZoneSelect" class="form-control" onchange="updateReservationSlots()" required></select>
+                            </div>
+                            <div class="form-group">
+                                <label>Available Slot</label>
+                                <select id="resSlotSelect" class="form-control" required></select>
+                            </div>
+                        </div>
+                        <div class="grid-2" style="gap:0.75rem;">
+                            <div class="form-group">
+                                <label>Start Time</label>
+                                <input type="datetime-local" id="resStartTime" class="form-control" required>
+                            </div>
+                            <div class="form-group">
+                                <label>End Time</label>
+                                <input type="datetime-local" id="resEndTime" class="form-control" required>
+                            </div>
+                        </div>
+                        <button type="submit" class="btn btn-primary" style="width:100%;">
+                            <i class="fas fa-calendar-plus"></i> Confirm Reservation
+                        </button>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Reservations Table -->
+            <div class="card">
+                <div class="card-title">
+                    <span><i class="fas fa-list"></i> Reservation Records (FR5)</span>
+                    <button class="btn btn-secondary" style="padding:0.35rem 0.75rem; font-size:0.75rem;" onclick="loadReserveData()">Refresh</button>
+                </div>
+                <div class="table-responsive">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>User</th>
+                                <th>Vehicle</th>
+                                <th>Slot / Zone</th>
+                                <th>Schedule</th>
+                                <th>Status</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="reservationsTableBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- ============================================================ -->
+        <!-- TAB 3: Gate Control (Entry & Exit Tracking)                  -->
+        <!-- ============================================================ -->
+        <section id="tab-gates" class="tab-pane">
+            <div class="section-header">
+                <div>
+                    <h2><i class="fas fa-torii-gate text-blue"></i> Gate Entry & Exit Terminal</h2>
+                    <p>FR7: Automated Tracking • Stored Procedures: <code>sp_record_entry</code>, <code>sp_record_exit</code> • Function: <code>fn_duration_minutes</code></p>
+                </div>
+            </div>
+
+            <div class="grid-2" style="margin-bottom: 2rem;">
+                <!-- Vehicle Entry Form -->
+                <div class="card">
+                    <div class="card-title">
+                        <span><i class="fas fa-sign-in-alt" style="color:var(--status-available);"></i> Vehicle Check-In (Entry Gate)</span>
+                        <span class="status-pill Available">sp_record_entry</span>
+                    </div>
+                    <form onsubmit="handleVehicleEntry(event)">
+                        <div class="form-group">
+                            <label>Arriving Vehicle</label>
+                            <select id="gateVehSelect" class="form-control" required></select>
+                        </div>
+                        <div class="form-group">
+                            <label>Entry Gate</label>
+                            <select id="gateSelect" class="form-control" required>
+                                <option value="Main Gate">Main Gate (North Campus)</option>
+                                <option value="North Gate">North Gate (Academic)</option>
+                                <option value="East Gate">East Gate (Hostel / Residence)</option>
+                                <option value="West Gate">West Gate (Sports Arena)</option>
+                            </select>
+                        </div>
+                        <button type="submit" class="btn btn-success" style="width:100%;">
+                            <i class="fas fa-check"></i> Authorize Entry & Log
+                        </button>
+                    </form>
+                </div>
+
+                <!-- Vehicle Exit Form -->
+                <div class="card">
+                    <div class="card-title">
+                        <span><i class="fas fa-sign-out-alt" style="color:var(--status-occupied);"></i> Vehicle Check-Out & Fee (Exit Gate)</span>
+                        <span class="status-pill Occupied">sp_record_exit</span>
+                    </div>
+                    <form onsubmit="handleVehicleExit(event)">
+                        <div class="form-group">
+                            <label>Select Parked Vehicle</label>
+                            <select id="gateExitSelect" class="form-control" required></select>
+                        </div>
+                        <p style="font-size:0.75rem; color:var(--text-secondary); margin-bottom:1rem;">
+                            Computes parking duration with <code>fn_duration_minutes()</code>, releases assigned slot back to <code>Available</code>, and marks visit completed.
+                        </p>
+                        <button type="submit" class="btn btn-danger" style="width:100%;">
+                            <i class="fas fa-receipt"></i> Process Exit & Release Slot
+                        </button>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Active Parked Vehicles -->
+            <div class="card" style="margin-bottom: 2rem;">
+                <div class="card-title">
+                    <span><i class="fas fa-car text-blue"></i> Currently Parked Vehicles</span>
+                    <button class="btn btn-secondary" style="padding:0.35rem 0.75rem; font-size:0.75rem;" onclick="loadGateData()">Refresh</button>
+                </div>
+                <div class="table-responsive">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Entry ID</th>
+                                <th>Vehicle</th>
+                                <th>Owner</th>
+                                <th>Zone / Slot</th>
+                                <th>Entry Timestamp</th>
+                                <th>Gate</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="activeParkedTableBody"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Movement History Table -->
+            <div class="card">
+                <div class="card-title">
+                    <span><i class="fas fa-history"></i> Movement History (Entry & Exit Logs)</span>
+                </div>
+                <div class="table-responsive">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Log ID</th>
+                                <th>Vehicle</th>
+                                <th>Entry Time</th>
+                                <th>Exit Time</th>
+                                <th>Duration</th>
+                                <th>Gate</th>
+                            </tr>
+                        </thead>
+                        <tbody id="gateHistoryTableBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- ============================================================ -->
+        <!-- TAB 4: Visitor Passes                                        -->
+        <!-- ============================================================ -->
+        <section id="tab-visitors" class="tab-pane">
+            <div class="section-header">
+                <div>
+                    <h2><i class="fas fa-id-badge text-blue"></i> Visitor Pass Management</h2>
+                    <p>FR8 & BR10: Manage temporary visitor passes, validity periods, and permitted parking zones.</p>
+                </div>
+            </div>
+
+            <div class="grid-2" style="margin-bottom: 2rem;">
+                <!-- Register Visitor -->
+                <div class="card">
+                    <div class="card-title">
+                        <span><i class="fas fa-user-plus text-blue"></i> Register Visitor</span>
+                    </div>
+                    <form onsubmit="handleRegisterVisitor(event)">
+                        <div class="form-group">
+                            <label>Full Name</label>
+                            <input type="text" id="visName" class="form-control" placeholder="e.g. Ramesh Chandra" required>
+                        </div>
+                        <div class="form-group">
+                            <label>Phone Number</label>
+                            <input type="text" id="visPhone" class="form-control" placeholder="e.g. 9811223344" required>
+                        </div>
+                        <div class="form-group">
+                            <label>Organization / Purpose</label>
+                            <input type="text" id="visOrg" class="form-control" placeholder="e.g. Guest Speaker - Tech Summit" required>
+                        </div>
+                        <button type="submit" class="btn btn-primary" style="width:100%;">
+                            <i class="fas fa-save"></i> Save Visitor
+                        </button>
+                    </form>
+                </div>
+
+                <!-- Issue Pass -->
+                <div class="card">
+                    <div class="card-title">
+                        <span><i class="fas fa-ticket-alt" style="color:var(--accent-cyan);"></i> Issue Temporary Pass</span>
+                    </div>
+                    <form onsubmit="handleIssuePass(event)">
+                        <div class="form-group">
+                            <label>Select Visitor</label>
+                            <select id="passVisitorSelect" class="form-control" required></select>
+                        </div>
+                        <div class="form-group">
+                            <label>Permitted Zone</label>
+                            <select id="passZoneSelect" class="form-control" required></select>
+                        </div>
+                        <div class="grid-2" style="gap:0.75rem;">
+                            <div class="form-group">
+                                <label>Valid From</label>
+                                <input type="datetime-local" id="passValidFrom" class="form-control" required>
+                            </div>
+                            <div class="form-group">
+                                <label>Valid Until</label>
+                                <input type="datetime-local" id="passValidUntil" class="form-control" required>
+                            </div>
+                        </div>
+                        <button type="submit" class="btn btn-primary" style="width:100%;">
+                            <i class="fas fa-id-card"></i> Issue Visitor Pass
+                        </button>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Passes Table -->
+            <div class="card">
+                <div class="card-title">
+                    <span><i class="fas fa-id-card-alt"></i> Issued Visitor Passes</span>
+                    <button class="btn btn-secondary" style="padding:0.35rem 0.75rem; font-size:0.75rem;" onclick="loadVisitorData()">Refresh</button>
+                </div>
+                <div class="table-responsive">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Pass ID</th>
+                                <th>Visitor Details</th>
+                                <th>Permitted Zone</th>
+                                <th>Validity Interval</th>
+                                <th>Status</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="visitorPassTableBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- ============================================================ -->
+        <!-- TAB 5: Violations & Transactions                            -->
+        <!-- ============================================================ -->
+        <section id="tab-violations" class="tab-pane">
+            <div class="section-header">
+                <div>
+                    <h2><i class="fas fa-exclamation-triangle text-blue"></i> Violation Management & ACID Transactions</h2>
+                    <p>FR9: Penalty Enforcement • Chapter 7: Transaction Demos (<code>COMMIT</code>, <code>ROLLBACK</code>, <code>SAVEPOINT</code>)</p>
+                </div>
+            </div>
+
+            <!-- Transaction Demo Interactive Strip -->
+            <div class="card" style="margin-bottom: 2rem; border-color: rgba(99, 102, 241, 0.4); background: rgba(30, 27, 75, 0.4);">
+                <div class="card-title">
+                    <span><i class="fas fa-exchange-alt" style="color:var(--accent-indigo);"></i> Chapter 7 Transaction Concurrency & ACID Console</span>
+                </div>
+                <p style="font-size:0.8rem; color:var(--text-secondary); margin-bottom:1rem;">
+                    Test relational integrity and rollback behavior live directly against the database engine:
+                </p>
+                <div style="display:flex; gap:1rem; flex-wrap:wrap; margin-bottom:1rem;">
+                    <button class="btn btn-success" onclick="runTransactionDemo('commit')">
+                        <i class="fas fa-check-double"></i> 7.1 Test COMMIT
+                    </button>
+                    <button class="btn btn-danger" onclick="runTransactionDemo('rollback')">
+                        <i class="fas fa-undo"></i> 7.2 Test ROLLBACK
+                    </button>
+                    <button class="btn btn-secondary" onclick="runTransactionDemo('savepoint')">
+                        <i class="fas fa-bookmark"></i> 7.3 Test SAVEPOINT
+                    </button>
+                </div>
+                <div id="txResultBox" class="terminal-box">
+                    Ready to run transaction tests. Click one of the buttons above to execute.
+                </div>
+            </div>
+
+            <div class="grid-2" style="margin-bottom: 2rem;">
+                <!-- Record Violation Form -->
+                <div class="card">
+                    <div class="card-title">
+                        <span><i class="fas fa-pen-square" style="color:var(--accent-rose);"></i> Record Violation (FR9)</span>
+                    </div>
+                    <form onsubmit="handleRecordViolation(event)">
+                        <div class="form-group">
+                            <label>Vehicle & Owner</label>
+                            <select id="vioVehSelect" class="form-control" required></select>
+                        </div>
+                        <div class="grid-2" style="gap:0.75rem;">
+                            <div class="form-group">
+                                <label>Violation Type</label>
+                                <select id="vioType" class="form-control" required>
+                                    <option value="Overstay">Overstay (> allowed limit)</option>
+                                    <option value="Improper Parking">Improper Parking</option>
+                                    <option value="Unauthorized">Unauthorized Parking</option>
+                                    <option value="Blocking Exit">Blocking Exit / Emergency Lane</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label>Fine Amount (₹)</label>
+                                <input type="number" id="vioFine" class="form-control" value="200" min="0" step="50" required>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label>Details / Observation</label>
+                            <input type="text" id="vioDetails" class="form-control" placeholder="e.g. Parked across two bays in North Campus">
+                        </div>
+                        <div class="form-group" style="display:flex; align-items:center; gap:0.5rem;">
+                            <input type="checkbox" id="vioPayNow" style="cursor:pointer; width:16px; height:16px;">
+                            <label for="vioPayNow" style="margin:0; cursor:pointer; text-transform:none;">Collect Payment Now (Atomically in ONE transaction)</label>
+                        </div>
+                        <button type="submit" class="btn btn-danger" style="width:100%;">
+                            <i class="fas fa-gavel"></i> Issue Violation
+                        </button>
+                    </form>
+                </div>
+
+                <!-- Pay Violation Form -->
+                <div class="card">
+                    <div class="card-title">
+                        <span><i class="fas fa-credit-card" style="color:var(--accent-emerald);"></i> Settle Violation Fine</span>
+                    </div>
+                    <form onsubmit="handlePayViolation(event)">
+                        <div class="form-group">
+                            <label>Select Open Violation</label>
+                            <select id="payVioSelect" class="form-control" required></select>
+                        </div>
+                        <div class="form-group">
+                            <label>Payment Amount (₹)</label>
+                            <input type="number" id="payAmount" class="form-control" value="200" min="1" step="50" required>
+                        </div>
+                        <button type="submit" class="btn btn-success" style="width:100%;">
+                            <i class="fas fa-receipt"></i> Process Payment
+                        </button>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Violations Table -->
+            <div class="card" style="margin-bottom: 2rem;">
+                <div class="card-title">
+                    <span><i class="fas fa-list-alt"></i> Violation Records</span>
+                    <button class="btn btn-secondary" style="padding:0.35rem 0.75rem; font-size:0.75rem;" onclick="loadViolationData()">Refresh</button>
+                </div>
+                <div class="table-responsive">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Vehicle / User</th>
+                                <th>Violation</th>
+                                <th>Fine</th>
+                                <th>Date & Time</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody id="violationsTableBody"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Payments Table -->
+            <div class="card">
+                <div class="card-title">
+                    <span><i class="fas fa-receipt"></i> Payment Records</span>
+                </div>
+                <div class="table-responsive">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Payment ID</th>
+                                <th>Amount</th>
+                                <th>Paid By</th>
+                                <th>Reference</th>
+                                <th>Timestamp</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody id="paymentsTableBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- ============================================================ -->
+        <!-- TAB 6: Analytics & SQL Reports                               -->
+        <!-- ============================================================ -->
+        <section id="tab-analytics" class="tab-pane">
+            <div class="section-header">
+                <div>
+                    <h2><i class="fas fa-chart-line text-blue"></i> Capstone Analytics & SQL Demonstration Queries</h2>
+                    <p>FR10: Direct outputs of Queries 5.1 through 5.8 as recorded in Chapter 5.3 of the Project Report.</p>
+                </div>
+            </div>
+
+            <!-- Charts Row -->
+            <div class="grid-2" style="margin-bottom: 2rem;">
+                <div class="card">
+                    <div class="card-title">
+                        <span><i class="fas fa-chart-bar text-blue"></i> Query 5.3: Zone Utilization % (RANK Window)</span>
+                    </div>
+                    <div style="height: 240px; position:relative;">
+                        <canvas id="chartZoneUtilization"></canvas>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="card-title">
+                        <span><i class="fas fa-chart-area" style="color:var(--accent-emerald);"></i> Query 5.7a: Hourly Entry Demand (CTE)</span>
+                    </div>
+                    <div style="height: 240px; position:relative;">
+                        <canvas id="chartHourlyDemand"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <div class="grid-2" style="margin-bottom: 2rem;">
+                <!-- Average Duration -->
+                <div class="card">
+                    <div class="card-title">
+                        <span><i class="fas fa-stopwatch" style="color:var(--accent-cyan);"></i> Query 5.2: Average Parking Duration</span>
+                    </div>
+                    <div style="padding: 1.5rem 0; text-align:center;">
+                        <div style="font-size: 2.25rem; font-weight: 800; color:var(--accent-cyan);" id="q2AvgDuration">Calculating...</div>
+                        <p style="font-size:0.8rem; color:var(--text-muted); margin-top:0.5rem;">Mean duration calculated from matched <code>entry_log</code> and <code>exit_log</code> timestamps.</p>
+                    </div>
+                </div>
+
+                <!-- Query 5.5 Repeated Violators -->
+                <div class="card">
+                    <div class="card-title">
+                        <span><i class="fas fa-user-times" style="color:var(--status-occupied);"></i> Query 5.5: Repeated Violators (2+ Fines)</span>
+                    </div>
+                    <div class="table-responsive" style="max-height: 200px;">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Vehicle</th>
+                                    <th>User</th>
+                                    <th>Count</th>
+                                    <th>Total Fines</th>
+                                </tr>
+                            </thead>
+                            <tbody id="q5RepeatedTableBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <div class="grid-2" style="margin-bottom: 2rem;">
+                <!-- Query 5.6 No Shows -->
+                <div class="card">
+                    <div class="card-title">
+                        <span><i class="fas fa-calendar-times" style="color:var(--accent-amber);"></i> Query 5.6: Reserved With No Entry (No-Show)</span>
+                    </div>
+                    <div class="table-responsive" style="max-height: 220px;">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Res ID</th>
+                                    <th>User</th>
+                                    <th>Vehicle</th>
+                                    <th>Start Time</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+                            <tbody id="q6NoShowTableBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Query 5.8 Combined UNION Activity -->
+                <div class="card">
+                    <div class="card-title">
+                        <span><i class="fas fa-stream" style="color:var(--accent-purple);"></i> Query 5.8: Activity Stream (UNION Operation)</span>
+                    </div>
+                    <div class="table-responsive" style="max-height: 220px;">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Timestamp</th>
+                                    <th>Vehicle</th>
+                                    <th>Event</th>
+                                    <th>Detail</th>
+                                </tr>
+                            </thead>
+                            <tbody id="q8UnionTableBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ============================================================ -->
+        <!-- TAB 7: MongoDB NoSQL Event Stream                           -->
+        <!-- ============================================================ -->
+        <section id="tab-nosql" class="tab-pane">
+            <div class="section-header">
+                <div>
+                    <h2><i class="fas fa-leaf" style="color:#10b981;"></i> MongoDB NoSQL Event Log Extension</h2>
+                    <p>Chapter 9 & Appendix B: Document Database Integration for flexible metadata and nested tags.</p>
+                </div>
+            </div>
+
+            <div class="card" style="margin-bottom: 1.5rem; background: rgba(16, 185, 129, 0.08); border-color: rgba(16, 185, 129, 0.3);">
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:1rem;">
+                    <div>
+                        <strong style="color:#34d399;"><i class="fas fa-server"></i> Active NoSQL Engine:</strong>
+                        <span id="nosqlStatusEngine" style="margin-left:0.5rem; font-weight:600;">Detecting...</span>
+                    </div>
+                    <div>
+                        <strong style="color:#93c5fd;"><i class="fas fa-database"></i> Target:</strong>
+                        <span id="nosqlDatabase" style="margin-left:0.5rem; color:var(--text-secondary);">smart_parking_nosql / entry_exit_events</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="grid-2" style="margin-bottom: 2rem;">
+                <!-- Insert NoSQL Event -->
+                <div class="card">
+                    <div class="card-title">
+                        <span><i class="fas fa-plus-circle text-blue"></i> Insert Flexible Event Document</span>
+                        <span class="status-pill Available">B.1 Insert</span>
+                    </div>
+                    <form onsubmit="handleCreateNoSQLEvent(event)">
+                        <div class="grid-2" style="gap:0.75rem;">
+                            <div class="form-group">
+                                <label>Vehicle Reg</label>
+                                <input type="text" id="nosqlVehReg" class="form-control" placeholder="e.g. DL01AB1002" required>
+                            </div>
+                            <div class="form-group">
+                                <label>Zone</label>
+                                <select id="nosqlZone" class="form-control" required>
+                                    <option value="Zone A">Zone A</option>
+                                    <option value="Zone B">Zone B</option>
+                                    <option value="Zone C">Zone C</option>
+                                    <option value="Zone D">Zone D</option>
+                                    <option value="Zone E">Zone E</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="grid-2" style="gap:0.75rem;">
+                            <div class="form-group">
+                                <label>Event Type</label>
+                                <select id="nosqlType" class="form-control" required>
+                                    <option value="entry">entry</option>
+                                    <option value="exit">exit</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label>Gate</label>
+                                <input type="text" id="nosqlGate" class="form-control" value="Gate 1" required>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label>Tags (comma separated)</label>
+                            <input type="text" id="nosqlTags" class="form-control" placeholder="student, bike, vip">
+                        </div>
+                        <div class="form-group">
+                            <label>Pass ID (Metadata)</label>
+                            <input type="text" id="nosqlPassId" class="form-control" placeholder="e.g. P-1001">
+                        </div>
+                        <button type="submit" class="btn btn-primary" style="width:100%;">
+                            <i class="fas fa-paper-plane"></i> Insert Document into MongoDB
+                        </button>
+                    </form>
+                </div>
+
+                <!-- Aggregation Pipeline Output -->
+                <div class="card">
+                    <div class="card-title">
+                        <span><i class="fas fa-chart-pie" style="color:var(--accent-cyan);"></i> Section 9.3: Aggregation Pipeline ($group)</span>
+                        <span class="status-pill Available">B.5 Aggregate</span>
+                    </div>
+                    <p style="font-size:0.75rem; color:var(--text-secondary); margin-bottom:1rem;">
+                        <code>db.entry_exit_events.aggregate([{ $group: { _id: '$zone', total_events: { $sum: 1 } } }, { $sort: { total_events: -1 } }])</code>
+                    </p>
+                    <div id="nosqlAggList" style="margin-top:1rem;"></div>
+                </div>
+            </div>
+
+            <!-- Documents Table -->
+            <div class="card">
+                <div class="card-title">
+                    <span><i class="fas fa-file-code"></i> Documents in entry_exit_events</span>
+                    <button class="btn btn-secondary" style="padding:0.35rem 0.75rem; font-size:0.75rem;" onclick="loadNoSQLData()">Refresh</button>
+                </div>
+                <div class="table-responsive">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Vehicle Reg</th>
+                                <th>Zone</th>
+                                <th>Type</th>
+                                <th>Gate</th>
+                                <th>Tags</th>
+                                <th>Verified</th>
+                                <th>Metadata</th>
+                            </tr>
+                        </thead>
+                        <tbody id="nosqlEventsTableBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- ============================================================ -->
+        <!-- TAB 8: Security & SQL Injection Benchmark                   -->
+        <!-- ============================================================ -->
+        <section id="tab-security" class="tab-pane">
+            <div class="section-header">
+                <div>
+                    <h2><i class="fas fa-shield-alt text-blue"></i> Security, RBAC & SQL Injection Prevention</h2>
+                    <p>Chapter 8 & Appendix A.4: Parameterized queries vs vulnerable concatenation • Role-based access control.</p>
+                </div>
+            </div>
+
+            <!-- Injection Playground -->
+            <div class="card" style="margin-bottom: 2rem;">
+                <div class="card-title">
+                    <span><i class="fas fa-bug" style="color:var(--accent-rose);"></i> Section 8.3 & Appendix A.4: SQL Injection Benchmark</span>
+                </div>
+                <p style="font-size:0.8rem; color:var(--text-secondary); margin-bottom:1rem;">
+                    Test vehicle registration lookup with a classic SQL injection payload like <code>' OR '1'='1</code>:
+                </p>
+                <div style="display:flex; gap:0.75rem; flex-wrap:wrap; margin-bottom:1.5rem;">
+                    <input type="text" id="sqlInjInput" class="form-control" style="flex:1; min-width:260px;" value="' OR '1'='1">
+                    <button class="btn btn-danger" onclick="runSQLInjectionTest()">
+                        <i class="fas fa-vial"></i> Execute Injection Benchmark
+                    </button>
+                </div>
+
+                <div class="grid-2">
+                    <div class="card" style="background:#070b14; border-color:rgba(244, 63, 94, 0.4);">
+                        <div class="card-title" style="color:#f87171;">
+                            <span><i class="fas fa-unlock-alt"></i> Unsafe (String Concatenation)</span>
+                        </div>
+                        <div id="unsafeInjResult" style="font-size:0.8rem;">Click 'Execute Injection Benchmark' to run.</div>
+                    </div>
+
+                    <div class="card" style="background:#070b14; border-color:rgba(16, 185, 129, 0.4);">
+                        <div class="card-title" style="color:#34d399;">
+                            <span><i class="fas fa-lock"></i> Safe (Parameterized Prepared Statement)</span>
+                        </div>
+                        <div id="safeInjResult" style="font-size:0.8rem;">Click 'Execute Injection Benchmark' to run.</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- RBAC Roles -->
+            <div class="section-header">
+                <div>
+                    <h3 style="font-size:1.15rem; font-weight:600;"><i class="fas fa-user-lock text-blue"></i> Section 8.1: Role-Based Access Control (RBAC)</h3>
+                    <p>Roles created in MySQL: <code>parking_admin</code>, <code>parking_user_role</code>, and <code>security_staff</code>.</p>
+                </div>
+            </div>
+
+            <div class="grid-3" id="rbacRulesContainer" style="margin-bottom: 2rem;"></div>
+
+            <!-- Permission Denied Interactive Test -->
+            <div class="card">
+                <div class="card-title">
+                    <span><i class="fas fa-ban" style="color:var(--status-occupied);"></i> Section 8.2 & Appendix A.6: Permission Denied Test</span>
+                </div>
+                <p style="font-size:0.8rem; color:var(--text-secondary); margin-bottom:1rem;">
+                    Simulate a low-privilege user attempting an administrative operation to verify Error 1142:
+                </p>
+                <div style="display:flex; gap:1rem; flex-wrap:wrap; margin-bottom:1rem;">
+                    <button class="btn btn-secondary" onclick="testRbacPermission('parking_user', 'DELETE_RESERVATION')">
+                        <i class="fas fa-trash-alt"></i> Test: parking_user attempting DELETE on reservation
+                    </button>
+                    <button class="btn btn-secondary" onclick="testRbacPermission('security_staff', 'DROP_TABLE')">
+                        <i class="fas fa-exclamation"></i> Test: security_staff attempting DROP TABLE
+                    </button>
+                    <button class="btn btn-primary" onclick="testRbacPermission('admin', 'MANAGE_DATABASE')">
+                        <i class="fas fa-check"></i> Test: parking_admin authorized action
+                    </button>
+                </div>
+                <div id="rbacTestOutput" class="terminal-box">
+                    Click a test button above to verify RBAC security enforcement.
+                </div>
+            </div>
+        </section>
+
+        <!-- ============================================================ -->
+        <!-- TAB 9: Database Inventory (300 Records)                     -->
+        <!-- ============================================================ -->
+        <section id="tab-database" class="tab-pane">
+            <div class="section-header">
+                <div>
+                    <h2><i class="fas fa-database text-blue"></i> Relational Database Inventory & Row Verification</h2>
+                    <p>Section 5.2 & Appendix A.2: Exact initial 300 records verified across all 11 tables.</p>
+                </div>
+                <div>
+                    <a href="/docs" target="_blank" class="btn btn-primary">
+                        <i class="fas fa-external-link-alt"></i> Interactive Swagger API Docs
+                    </a>
+                </div>
+            </div>
+
+            <div class="grid-2" style="margin-bottom: 2rem;">
+                <div class="card">
+                    <div class="card-title">
+                        <span><i class="fas fa-clipboard-check" style="color:var(--accent-emerald);"></i> 300 Record Initial Verification</span>
+                        <span class="status-pill Available" id="totalCountBadge">300 Records</span>
+                    </div>
+                    <div class="table-responsive">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Table Name</th>
+                                    <th>Verified Row Count</th>
+                                    <th>Integrity Status</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tableCountsBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="card-title">
+                        <span><i class="fas fa-info-circle text-blue"></i> Database Architecture Overview</span>
+                    </div>
+                    <div style="font-size:0.8rem; line-height:1.6; color:var(--text-secondary);">
+                        <p style="margin-bottom:0.75rem;">
+                            <strong style="color:#ffffff;">11 Relational Tables:</strong> parking_user (30), vehicle (30), parking_zone (5), parking_slot (85), reservation (40), entry_log (30), exit_log (25), visitor (10), visitor_pass (10), violation (20), payment (15).
+                        </p>
+                        <p style="margin-bottom:0.75rem;">
+                            <strong style="color:#ffffff;">Normal Form:</strong> 3NF and BCNF compliant. All transitive dependencies eliminated; candidate keys uniquely determine non-key attributes.
+                        </p>
+                        <p style="margin-bottom:0.75rem;">
+                            <strong style="color:#ffffff;">Integrity Constraints:</strong> Foreign keys with cascading deletions, unique email, unique vehicle registration, unique (zone_id, slot_number), <code>CHECK(end_time > start_time)</code>, <code>CHECK(fine_amount >= 0)</code>.
+                        </p>
+                        <p>
+                            <strong style="color:#ffffff;">NoSQL Extension:</strong> MongoDB <code>smart_parking_nosql</code> collection <code>entry_exit_events</code> storing nested tags and dynamic gate audit events.
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Slot Detail / Status Modal -->
+    <div id="slotModal" class="modal-overlay">
+        <div class="modal-card">
+            <div class="card-title">
+                <span id="modalSlotTitle">Slot Details</span>
+                <button class="btn btn-secondary" style="padding:0.2rem 0.5rem;" onclick="closeSlotModal()">&times;</button>
+            </div>
+            <input type="hidden" id="modalSlotId">
+            <p style="font-size:0.85rem; margin-bottom:1rem;">Vehicle Type: <strong id="modalSlotType" style="color:#93c5fd;"></strong></p>
+            <div class="form-group">
+                <label>Change Slot Status</label>
+                <select id="modalSlotStatus" class="form-control">
+                    <option value="Available">Available</option>
+                    <option value="Occupied">Occupied</option>
+                    <option value="Reserved">Reserved</option>
+                    <option value="Maintenance">Maintenance</option>
+                </select>
+            </div>
+            <div style="display:flex; justify-content:flex-end; gap:0.75rem; margin-top:1.5rem;">
+                <button class="btn btn-secondary" onclick="closeSlotModal()">Cancel</button>
+                <button class="btn btn-primary" onclick="saveSlotStatus()">Save Changes</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Container -->
+    <div id="toastContainer" class="toast-container"></div>
+
+    <!-- App Footer -->
+    <footer class="app-footer">
+        <p>
+            <strong>Capstone Assignment: Smart Parking Management & Allocation System</strong> • ETCCMS304 • K.R. Mangalam University
+        </p>
+        <p style="margin-top:0.4rem;">
+            Authors: <strong>Suman Mishra (2501010308)</strong>, <strong>Sukhvinder Kaur (2501010272)</strong>, <strong>Muskan Kumari (2501010265)</strong> | Supervisor: <strong>Deepika Garg</strong>
+        </p>
+        <p style="margin-top:0.4rem;">
+            Full-Stack Backend API: <a href="/docs" target="_blank">Swagger Documentation (/docs)</a> • 
+            GitHub Repository: <a href="https://github.com/sukhvinder254/parking-demo" target="_blank">sukhvinder254/parking-demo</a>
+        </p>
+    </footer>
+
+    <!-- Scripts -->
+    <script src="/static/js/app.js"></script>
+</body>
+</html>
