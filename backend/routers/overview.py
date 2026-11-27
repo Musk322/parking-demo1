@@ -60,3 +60,9 @@ def get_initial_table_counts():
         total += cnt
         counts.append({"table_name": t, "row_count": cnt})
     return {"tables": counts, "total_records": total}
+
+@router.post("/reset")
+def reset_db_endpoint():
+    from backend.database import reset_database
+    reset_database()
+    return {"message": "Database reset to pristine 300 records successfully.", "total_records": 300}

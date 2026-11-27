@@ -2,13 +2,14 @@
 # Automated Integration Test Suite for Smart Parking System
 # =====================================================================
 
-from backend.database import init_db
+from backend.database import init_db, reset_database
 from backend.routers import overview, zones_slots, users_vehicles, reservations, gates, visitors, violations, analytics, nosql, security
 from backend.models import DynamicAllocationRequest, EntryCreate, ExitCreate, VisitorPassCreate, SQLInjectionTest
 
 def run_all_tests():
-    print("[INIT] Initializing database...")
+    print("[INIT] Resetting database to pristine 300 seed records...")
     init_db()
+    reset_database()
 
     print("\n--- [TEST 1] System Overview & 300 Row Verification ---")
     data = overview.get_initial_table_counts()
@@ -110,6 +111,10 @@ def run_all_tests():
     print("\n" + "=" * 55)
     print("🎉 ALL 10 TEST SUITES PASSED WITH 100% SUCCESS!")
     print("=" * 55)
+
+    # Clean up and reset back to 300 records
+    reset_database()
+    print("[CLEANUP] Database restored to pristine 300 records.")
 
 if __name__ == "__main__":
     run_all_tests()

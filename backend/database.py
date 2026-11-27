@@ -340,3 +340,21 @@ def seed_initial_300_records(conn):
     cur.executemany("INSERT INTO payment (payment_id, violation_id, reservation_id, amount, paid_at, payment_status) VALUES (?, ?, ?, ?, ?, ?)", payments)
 
     print("[Database] Seeded 300 records successfully across all 11 tables.")
+
+def reset_database():
+    """Wipes and re-seeds the pristine initial 300 records."""
+    conn = get_connection()
+    try:
+        cur = conn.cursor()
+        tables = [
+            "payment", "violation", "visitor_pass", "visitor",
+            "exit_log", "entry_log", "reservation", "parking_slot",
+            "parking_zone", "vehicle", "parking_user"
+        ]
+        for t in tables:
+            cur.execute(f"DELETE FROM {t}")
+        seed_initial_300_records(conn)
+        conn.commit()
+        print("[Database] Database reset to pristine 300 initial records.")
+    finally:
+        conn.close()
