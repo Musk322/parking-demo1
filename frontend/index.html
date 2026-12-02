@@ -130,7 +130,7 @@
             <div class="section-header">
                 <div>
                     <h2><i class="fas fa-layer-group text-blue"></i> Real-Time Parking Availability Dashboard</h2>
-                    <p>Live 2D visualization backed by the <code>current_availability</code> SQL view across 5 campus parking zones.</p>
+                    <p>Live slot reservations with date &amp; time, real-time occupancy table, and zone overview across all 5 campus parking zones.</p>
                 </div>
                 <div>
                     <button class="btn btn-primary" onclick="loadDashboard()"><i class="fas fa-sync-alt"></i> Refresh Status</button>
@@ -160,7 +160,76 @@
                         <span id="statActivePasses">0</span> <small style="font-size:0.9rem; color:var(--text-muted);">Passes</small> / 
                         <span id="statOpenViolations" style="color:var(--status-occupied);">0</span> <small style="font-size:0.9rem; color:var(--text-muted);">Open</small>
                     </div>
-                    <p style="font-size: 0.75rem; color: var(--text-muted); margin-top: 0.25rem;">FR8 & FR9 real-time status</p>
+                    <p style="font-size: 0.75rem; color: var(--text-muted); margin-top: 0.25rem;">Live active passes &amp; open violations</p>
+                </div>
+            </div>
+
+            <!-- FRONT PAGE RESERVED SLOTS & SCHEDULE TABLE (WITH DATE & TIME) -->
+            <div class="card" style="margin-bottom: 1.5rem;">
+                <div class="card-title">
+                    <span><i class="fas fa-calendar-check text-blue"></i> Reserved &amp; Scheduled Parking Slots (Date &amp; Time)</span>
+                    <div style="display:flex;gap:0.5rem;align-items:center;flex-wrap:wrap;">
+                        <select id="frontResFilter" class="form-control" style="width:190px; padding:0.3rem 0.6rem; font-size:0.8rem;" onchange="renderFrontReservationsTable()">
+                            <option value="all">All Recent Reservations</option>
+                            <option value="Booked">Booked / Active Only</option>
+                            <option value="Completed">Completed</option>
+                            <option value="No Show">No Show</option>
+                            <option value="Cancelled">Cancelled</option>
+                        </select>
+                        <button class="btn btn-secondary" style="padding:0.3rem 0.75rem; font-size:0.75rem;" onclick="loadDashboard()"><i class="fas fa-sync-alt"></i> Refresh</button>
+                    </div>
+                </div>
+                <div class="table-responsive">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Zone &amp; Slot</th>
+                                <th>Reserved By</th>
+                                <th>Vehicle</th>
+                                <th>Date</th>
+                                <th>Start Time</th>
+                                <th>End Time</th>
+                                <th>Status</th>
+                                <th>QR Permit</th>
+                            </tr>
+                        </thead>
+                        <tbody id="frontReservationsTableBody"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- LIVE SLOTS STATUS TABLE -->
+            <div class="card" style="margin-bottom: 1.5rem;">
+                <div class="card-title">
+                    <span><i class="fas fa-table text-blue"></i> Live Slot Status Table (All Zones — Reserved / Occupied / Available)</span>
+                    <div style="display:flex;gap:0.5rem;align-items:center;flex-wrap:wrap;">
+                        <select id="slotTableFilter" class="form-control" style="width:190px; padding:0.3rem 0.6rem; font-size:0.8rem;" onchange="renderSlotsTable()">
+                            <option value="all">All Slots (Reserved First)</option>
+                            <option value="active">Reserved &amp; Occupied Only</option>
+                            <option value="Reserved">Reserved Only</option>
+                            <option value="Occupied">Occupied Only</option>
+                            <option value="Available">Available Only</option>
+                            <option value="Maintenance">Maintenance</option>
+                        </select>
+                        <button class="btn btn-secondary" style="padding:0.3rem 0.75rem; font-size:0.75rem;" onclick="loadDashboard()"><i class="fas fa-sync-alt"></i> Refresh</button>
+                    </div>
+                </div>
+                <div class="table-responsive">
+                    <table id="slotsLiveTable">
+                        <thead>
+                            <tr>
+                                <th>Zone</th>
+                                <th>Slot #</th>
+                                <th>Type</th>
+                                <th>Status</th>
+                                <th>Vehicle Reg</th>
+                                <th>Reserved / Parked By</th>
+                                <th>Reserved Date &amp; Time</th>
+                                <th>QR Permit</th>
+                            </tr>
+                        </thead>
+                        <tbody id="slotsLiveTableBody"></tbody>
+                    </table>
                 </div>
             </div>
 
@@ -194,41 +263,6 @@
                 <!-- 2D Slot Visualizer Output -->
                 <div id="zonesGridContainer"></div>
             </div>
-
-            <!-- LIVE SLOTS STATUS TABLE -->
-            <div class="card" style="margin-top:2rem;">
-                <div class="card-title">
-                    <span><i class="fas fa-table text-blue"></i> Live Slot Status Table (All Zones — Reserved / Occupied / Available)</span>
-                    <div style="display:flex;gap:0.5rem;align-items:center;flex-wrap:wrap;">
-                        <select id="slotTableFilter" class="form-control" style="width:190px; padding:0.3rem 0.6rem; font-size:0.8rem;" onchange="renderSlotsTable()">
-                            <option value="all">All Slots (Reserved First)</option>
-                            <option value="active">Reserved &amp; Occupied Only</option>
-                            <option value="Reserved">Reserved Only</option>
-                            <option value="Occupied">Occupied Only</option>
-                            <option value="Available">Available Only</option>
-                            <option value="Maintenance">Maintenance</option>
-                        </select>
-                        <button class="btn btn-secondary" style="padding:0.3rem 0.75rem; font-size:0.75rem;" onclick="loadDashboard()"><i class="fas fa-sync-alt"></i> Refresh</button>
-                    </div>
-                </div>
-                <div class="table-responsive">
-                    <table id="slotsLiveTable">
-                        <thead>
-                            <tr>
-                                <th>Zone</th>
-                                <th>Slot #</th>
-                                <th>Type</th>
-                                <th>Status</th>
-                                <th>Vehicle Reg</th>
-                                <th>Reserved / Parked By</th>
-                                <th>Schedule / Updated</th>
-                                <th>QR Permit</th>
-                            </tr>
-                        </thead>
-                        <tbody id="slotsLiveTableBody"></tbody>
-                    </table>
-                </div>
-            </div>
         </section>
 
         <!-- ============================================================ -->
@@ -237,8 +271,8 @@
         <section id="tab-reserve" class="tab-pane">
             <div class="section-header">
                 <div>
-                    <h2><i class="fas fa-calendar-check text-blue"></i> Slot Reservation & Dynamic Allocation</h2>
-                    <p>FR5: Booking Management • FR6: Stored Procedure <code>sp_allocate_slot</code> with Concurrency Safety</p>
+                    <h2><i class="fas fa-calendar-check text-blue"></i> Slot Reservation &amp; Smart Allocation</h2>
+                    <p>Reserve a parking slot for a specific date and time, or auto-assign the next available bay in your zone.</p>
                 </div>
             </div>
 
@@ -246,11 +280,11 @@
                 <!-- 1-Click Dynamic Allocation -->
                 <div class="card">
                     <div class="card-title">
-                        <span><i class="fas fa-magic" style="color:var(--accent-purple);"></i> Dynamic Allocation (sp_allocate_slot)</span>
-                        <span class="status-pill Available">Procedure 10a</span>
+                        <span><i class="fas fa-magic" style="color:var(--accent-purple);"></i> Auto Slot Allocation</span>
+                        <span class="status-pill Available">Instant Assign</span>
                     </div>
                     <p style="font-size:0.8rem; color:var(--text-secondary); margin-bottom:1rem;">
-                        Automatically finds an available slot matching vehicle type with row-level locking (<code>SELECT ... FOR UPDATE</code>) to prevent concurrency collisions.
+                        Automatically finds and reserves the best available slot matching your vehicle type in the selected zone.
                     </p>
                     <form onsubmit="handleDynamicAllocation(event)">
                         <div class="form-group">
@@ -280,7 +314,7 @@
                             <input type="datetime-local" id="dynEndTime" class="form-control" required>
                         </div>
                         <button type="submit" class="btn btn-primary" style="width:100%;">
-                            <i class="fas fa-bolt"></i> Run sp_allocate_slot
+                            <i class="fas fa-check-circle"></i> Submit &amp; Allocate Slot
                         </button>
                     </form>
                 </div>
@@ -289,10 +323,10 @@
                 <div class="card">
                     <div class="card-title">
                         <span><i class="fas fa-hand-pointer text-blue"></i> Manual Slot Reservation</span>
-                        <span class="status-pill Booked">FR5 & BR8/BR9</span>
+                        <span class="status-pill Booked">Choose Bay</span>
                     </div>
                     <p style="font-size:0.8rem; color:var(--text-secondary); margin-bottom:1rem;">
-                        Book a designated slot. Enforces <code>CHECK(end_time > start_time)</code> and time-overlap prevention.
+                        Pick a specific available bay and set your reservation date, start time, and end time without overlap.
                     </p>
                     <form onsubmit="handleManualReservation(event)">
                         <div class="form-group">
@@ -324,7 +358,7 @@
                             </div>
                         </div>
                         <button type="submit" class="btn btn-primary" style="width:100%;">
-                            <i class="fas fa-calendar-plus"></i> Confirm Reservation
+                            <i class="fas fa-calendar-plus"></i> Submit Reservation
                         </button>
                     </form>
                 </div>
@@ -333,7 +367,7 @@
             <!-- Reservations Table -->
             <div class="card">
                 <div class="card-title">
-                    <span><i class="fas fa-list"></i> Reservation Records (FR5)</span>
+                    <span><i class="fas fa-list"></i> Reservation Records</span>
                     <button class="btn btn-secondary" style="padding:0.35rem 0.75rem; font-size:0.75rem;" onclick="loadReserveData()">Refresh</button>
                 </div>
                 <div class="table-responsive">
@@ -361,8 +395,8 @@
         <section id="tab-gates" class="tab-pane">
             <div class="section-header">
                 <div>
-                    <h2><i class="fas fa-torii-gate text-blue"></i> Gate Entry & Exit Terminal</h2>
-                    <p>FR7: Automated Tracking • Stored Procedures: <code>sp_record_entry</code>, <code>sp_record_exit</code> • Function: <code>fn_duration_minutes</code></p>
+                    <h2><i class="fas fa-torii-gate text-blue"></i> Gate Entry &amp; Exit Terminal</h2>
+                    <p>Automated vehicle check-in, check-out, parking duration calculation, and real-time slot release.</p>
                 </div>
             </div>
 
@@ -371,7 +405,7 @@
                 <div class="card">
                     <div class="card-title">
                         <span><i class="fas fa-sign-in-alt" style="color:var(--status-available);"></i> Vehicle Check-In (Entry Gate)</span>
-                        <span class="status-pill Available">sp_record_entry</span>
+                        <span class="status-pill Available">Entry Gate</span>
                     </div>
                     <form onsubmit="handleVehicleEntry(event)">
                         <div class="form-group">
@@ -388,7 +422,7 @@
                             </select>
                         </div>
                         <button type="submit" class="btn btn-success" style="width:100%;">
-                            <i class="fas fa-check"></i> Authorize Entry & Log
+                            <i class="fas fa-check"></i> Authorize Entry &amp; Log
                         </button>
                     </form>
                 </div>
@@ -396,8 +430,8 @@
                 <!-- Vehicle Exit Form -->
                 <div class="card">
                     <div class="card-title">
-                        <span><i class="fas fa-sign-out-alt" style="color:var(--status-occupied);"></i> Vehicle Check-Out & Fee (Exit Gate)</span>
-                        <span class="status-pill Occupied">sp_record_exit</span>
+                        <span><i class="fas fa-sign-out-alt" style="color:var(--status-occupied);"></i> Vehicle Check-Out &amp; Fee (Exit Gate)</span>
+                        <span class="status-pill Occupied">Exit Gate</span>
                     </div>
                     <form onsubmit="handleVehicleExit(event)">
                         <div class="form-group">
@@ -405,7 +439,7 @@
                             <select id="gateExitSelect" class="form-control" required></select>
                         </div>
                         <p style="font-size:0.75rem; color:var(--text-secondary); margin-bottom:1rem;">
-                            Computes parking duration with <code>fn_duration_minutes()</code>, releases assigned slot back to <code>Available</code>, and marks visit completed.
+                            Calculates total parking duration and fee, releases the assigned slot back to Available, and marks the visit completed.
                         </p>
                         <button type="submit" class="btn btn-danger" style="width:100%;">
                             <i class="fas fa-receipt"></i> Process Exit & Release Slot
@@ -468,7 +502,7 @@
             <div class="section-header">
                 <div>
                     <h2><i class="fas fa-id-badge text-blue"></i> Visitor Pass Management</h2>
-                    <p>FR8 & BR10: Manage temporary visitor passes, validity periods, and permitted parking zones.</p>
+                    <p>Manage temporary visitor passes, validity periods, QR codes, and permitted parking zones.</p>
                 </div>
             </div>
 
@@ -558,8 +592,8 @@
         <section id="tab-violations" class="tab-pane">
             <div class="section-header">
                 <div>
-                    <h2><i class="fas fa-exclamation-triangle text-blue"></i> Violation Management & ACID Transactions</h2>
-                    <p>FR9: Penalty Enforcement • Chapter 7: Transaction Demos (<code>COMMIT</code>, <code>ROLLBACK</code>, <code>SAVEPOINT</code>)</p>
+                    <h2><i class="fas fa-exclamation-triangle text-blue"></i> Violation Management &amp; Transactions</h2>
+                    <p>Penalty enforcement, fine settlement, and live transaction verification (COMMIT, ROLLBACK, SAVEPOINT).</p>
                 </div>
             </div>
 
@@ -591,7 +625,7 @@
                 <!-- Record Violation Form -->
                 <div class="card">
                     <div class="card-title">
-                        <span><i class="fas fa-pen-square" style="color:var(--accent-rose);"></i> Record Violation (FR9)</span>
+                        <span><i class="fas fa-pen-square" style="color:var(--accent-rose);"></i> Record Violation</span>
                     </div>
                     <form onsubmit="handleRecordViolation(event)">
                         <div class="form-group">
@@ -700,8 +734,8 @@
         <section id="tab-analytics" class="tab-pane">
             <div class="section-header">
                 <div>
-                    <h2><i class="fas fa-chart-line text-blue"></i> Capstone Analytics & SQL Demonstration Queries</h2>
-                    <p>FR10: Direct outputs of Queries 5.1 through 5.8 as recorded in Chapter 5.3 of the Project Report.</p>
+                    <h2><i class="fas fa-chart-line text-blue"></i> Parking Analytics &amp; Reports</h2>
+                    <p>Real-time zone utilization, hourly parking demand, average duration, and violation analytics.</p>
                 </div>
             </div>
 

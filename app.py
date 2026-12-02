@@ -182,9 +182,9 @@ if page.startswith("1."):
 # ---------------- 2. Reserve ----------------
 elif page.startswith("2."):
     st.title("📅 Reserve a Parking Slot")
-    st.caption("Demonstrating FR5 & FR6: Stored Procedure sp_allocate_slot + Concurrency Protection.")
+    st.caption("Book a specific parking slot by date and time, or auto-assign the next available bay.")
 
-    t1, t2 = st.tabs(["1-Click Dynamic Allocation (sp_allocate_slot)", "Manual Slot Reservation"])
+    t1, t2 = st.tabs(["Auto Slot Allocation", "Manual Slot Reservation"])
 
     vehicles_df = run_query("""
         SELECT v.vehicle_id, v.registration_number, v.vehicle_type, u.user_id, u.full_name
@@ -195,7 +195,7 @@ elif page.startswith("2."):
     zones_df = run_query("SELECT zone_id, zone_name FROM parking_zone")
 
     with t1:
-        st.subheader("Dynamic Slot Allocation (Procedure 10a)")
+        st.subheader("Auto Slot Allocation")
         c1, c2 = st.columns(2)
         with c1:
             v_choice = st.selectbox("Vehicle", [f"{r['registration_number']} - {r['full_name']} ({r['vehicle_type']})" for _, r in vehicles_df.iterrows()], key="dyn_v")
@@ -205,7 +205,7 @@ elif page.startswith("2."):
             dyn_end = st.date_input("Reservation Date", value=dt.date.today(), key="dyn_d")
             dyn_endtime = st.time_input("End Time", value=dt.time(18, 0), key="dyn_t")
 
-        if st.button("Run sp_allocate_slot", type="primary"):
+        if st.button("Submit & Allocate Slot", type="primary"):
             row = vehicles_df.iloc[[f"{r['registration_number']} - {r['full_name']} ({r['vehicle_type']})" for _, r in vehicles_df.iterrows()].index(v_choice)]
             zid = int(zones_df.loc[zones_df["zone_name"] == z_choice, "zone_id"].iloc[0])
             end_str = f"{dyn_end} {dyn_endtime}:00"
@@ -227,8 +227,8 @@ elif page.startswith("2."):
                     INSERT INTO reservation (user_id, vehicle_id, slot_id, start_time, end_time, reservation_status)
                     VALUES (?, ?, ?, ?, ?, 'Booked')
                 """, (int(row["user_id"]), int(row["vehicle_id"]), sid, now_str, end_str))
-                run_write("UPDATE parking_slot SET slot_status = 'Occupied' WHERE slot_id = ?", (sid,))
-                st.success(f"SUCCESS: Allocated Slot {snum} via sp_allocate_slot. Transaction committed.")
+                run_write("UPDATE parking_slot SET slot_status = 'Reserved' WHERE slot_id = ?", (sid,))
+                st.success(f"SUCCESS: Slot {snum} reserved until {end_str}.")
 
     with t2:
         st.subheader("Manual Reservation (Check overlap & constraint)")
@@ -240,26 +240,25 @@ elif page.startswith("2."):
             m_start = st.text_input("Start Time (YYYY-MM-DD HH:MM:SS)", value=dt.datetime.now().strftime("%Y-%m-%d %H:%M:%S"))
             m_end = st.text_input("End Time (YYYY-MM-DD HH:MM:SS)", value=(dt.datetime.now() + dt.timedelta(hours=2)).strftime("%Y-%m-%d %H:%M:%S"))
 
-        if st.button("Confirm Manual Reservation", type="primary"):
+        if st.button("Submit Manual Reservation", type="primary"):
             if m_end <= m_start:
-                st.error("CHECK constraint failed: End time must be after start time.")
+                st.error("End time must be after start time.")
             else:
                 row = vehicles_df.iloc[[f"{r['registration_number']} - {r['full_name']}" for _, r in vehicles_df.iterrows()].index(mv_choice)]
-                # Check overlap (BR9)
                 conflicts = run_query("""
                     SELECT COUNT(*) AS c FROM reservation 
                     WHERE slot_id = ? AND reservation_status = 'Booked' AND start_time < ? AND end_time > ?
                 """, (int(slot_id), m_end, m_start))
 
                 if not conflicts.empty and conflicts.iloc[0]["c"] > 0:
-                    st.error("REJECTED: Slot already booked for an overlapping time interval. Rolled back.")
+                    st.error("REJECTED: Slot already booked for an overlapping time interval.")
                 else:
                     run_write("""
                         INSERT INTO reservation (user_id, vehicle_id, slot_id, start_time, end_time, reservation_status)
                         VALUES (?, ?, ?, ?, ?, 'Booked')
                     """, (int(row["user_id"]), int(row["vehicle_id"]), int(slot_id), m_start, m_end))
-                    run_write("UPDATE parking_slot SET slot_status = 'Occupied' WHERE slot_id = ?", (int(slot_id),))
-                    st.success(f"SUCCESS: Slot {slot_id} reserved. Committed.")
+                    run_write("UPDATE parking_slot SET slot_status = 'Reserved' WHERE slot_id = ?", (int(slot_id),))
+                    st.success(f"SUCCESS: Slot {slot_id} reserved.")
 
     st.subheader("Recent Reservations")
     st.dataframe(run_query("""
@@ -273,8 +272,8 @@ elif page.startswith("2."):
 
 # ---------------- 3. Entry ----------------
 elif page.startswith("3."):
-    st.title("🚗 Vehicle Gate Entry (sp_record_entry)")
-    st.caption("FR7: Automated entry check-in, slot occupancy update, and MongoDB event emission.")
+    st.title("🚗 Vehicle Gate Entry")
+    st.caption("Automated gate check-in, slot occupancy update, and event logging.")
 
     vehicles_df = run_query("SELECT vehicle_id, registration_number, vehicle_type FROM vehicle ORDER BY vehicle_id")
     vreg = st.selectbox("Select Arriving Vehicle", vehicles_df["registration_number"].tolist())
@@ -323,7 +322,7 @@ elif page.startswith("3."):
 # ---------------- 4. Exit ----------------
 elif page.startswith("4."):
     st.title("🚙 Vehicle Exit & Duration Fee")
-    st.caption("Procedure sp_record_exit • Function fn_duration_minutes • Automated Slot Release")
+    st.caption("Automated exit logging, duration calculation, fee receipt, and slot release.")
 
     open_entries = run_query("""
         SELECT e.entry_id, v.registration_number, e.entry_time, e.gate_name, r.slot_id
@@ -359,7 +358,7 @@ elif page.startswith("4."):
 # ---------------- 5. Visitor Passes ----------------
 elif page.startswith("5."):
     st.title("🎫 Visitor Pass Management")
-    st.caption("FR8: Issue temporary visitor passes, validate validity, and enforce zone boundaries.")
+    st.caption("Issue temporary visitor passes, validate validity schedules, and manage permitted zones.")
 
     c1, c2 = st.columns(2)
     with c1:
@@ -400,8 +399,8 @@ elif page.startswith("5."):
 
 # ---------------- 6. Violations & Transactions ----------------
 elif page.startswith("6."):
-    st.title("⚠️ Violations & ACID Transactions")
-    st.caption("FR9: Enforcement • Chapter 7: Live Demonstrations of COMMIT, ROLLBACK, and SAVEPOINT.")
+    st.title("⚠️ Violations & Transactions")
+    st.caption("Penalty enforcement and database transaction verification (COMMIT, ROLLBACK, SAVEPOINT).")
 
     st.subheader("Chapter 7: Transaction Demonstrations")
     c1, c2, c3 = st.columns(3)

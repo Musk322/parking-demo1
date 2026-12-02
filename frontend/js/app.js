@@ -11,6 +11,7 @@ let currentZones = [];
 let currentSlots = [];
 let currentVehicles = [];
 let currentUsers = [];
+let currentFrontReservations = [];
 let charts = {};
 
 // Toast helper
@@ -80,11 +81,77 @@ async function loadDashboard() {
         document.getElementById('statActivePasses').innerText = stats.active_passes;
         document.getElementById('statOpenViolations').innerText = stats.open_violations;
 
-        // Load Zones & Slots
-        await loadParkingLotGrid();
+        // Load Zones, Slots, and Front-Page Reservations Schedule
+        await Promise.all([
+            loadParkingLotGrid(),
+            loadFrontReservations()
+        ]);
     } catch (err) {
         console.error('Error loading dashboard:', err);
     }
+}
+
+async function loadFrontReservations() {
+    try {
+        const res = await fetch(`${API_BASE}/api/reservations?limit=30`);
+        currentFrontReservations = await res.json();
+        renderFrontReservationsTable();
+    } catch (err) {
+        console.error('Error loading front-page reservations:', err);
+    }
+}
+
+function renderFrontReservationsTable() {
+    const tbody = document.getElementById('frontReservationsTableBody');
+    if (!tbody) return;
+    const filter = document.getElementById('frontResFilter')?.value || 'all';
+
+    let rows = Array.isArray(currentFrontReservations) ? [...currentFrontReservations] : [];
+    if (filter !== 'all') {
+        rows = rows.filter(r => r.reservation_status === filter);
+    }
+
+    // Show Booked reservations right at the top
+    const order = { Booked: 0, 'No Show': 1, Completed: 2, Cancelled: 3 };
+    rows.sort((a, b) => {
+        const diff = (order[a.reservation_status] ?? 9) - (order[b.reservation_status] ?? 9);
+        return diff !== 0 ? diff : b.reservation_id - a.reservation_id;
+    });
+
+    tbody.innerHTML = '';
+    if (rows.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; color:var(--text-muted); padding:1.5rem;">No reservations found for this filter.</td></tr>`;
+        return;
+    }
+
+    rows.forEach(r => {
+        const startParts = String(r.start_time || '').split(' ');
+        const endParts = String(r.end_time || '').split(' ');
+        const dateStr = startParts[0] || '—';
+        const startTimeStr = startParts[1] ? startParts[1].slice(0, 5) : (r.start_time || '—');
+        const endDateStr = endParts[0] && endParts[0] !== dateStr ? `${endParts[0]} ` : '';
+        const endTimeStr = endParts[1] ? `${endDateStr}${endParts[1].slice(0, 5)}` : (r.end_time || '—');
+        const qrText = `PARK-RES-${String(r.reservation_id).padStart(4, '0')}`;
+        const isBooked = r.reservation_status === 'Booked';
+
+        const tr = document.createElement('tr');
+        if (isBooked) tr.style.background = 'rgba(245, 158, 11, 0.08)';
+        tr.innerHTML = `
+            <td><strong>${r.zone_name}</strong> / <span style="color:#93c5fd; font-weight:700;">${r.slot_number}</span></td>
+            <td><strong>${r.user_name}</strong><br><small style="color:var(--text-muted);">${r.user_type}</small></td>
+            <td><strong>${r.registration_number}</strong> <span class="status-pill">${r.vehicle_type}</span></td>
+            <td><strong>${dateStr}</strong></td>
+            <td style="color:#34d399; font-weight:600;">${startTimeStr}</td>
+            <td style="color:#fbbf24; font-weight:600;">${endTimeStr}</td>
+            <td><span class="status-pill ${r.reservation_status}">${isBooked ? 'Reserved (Booked)' : r.reservation_status}</span></td>
+            <td>
+                <button class="btn btn-primary" style="padding:0.2rem 0.55rem; font-size:0.7rem;" onclick="showQRModal('${qrText}', 'Slot ${r.slot_number} Permit', '${r.zone_name} | ${r.user_name} (${r.registration_number}) | ${r.start_time} to ${r.end_time}')">
+                    <i class="fas fa-qrcode"></i> ${qrText}
+                </button>
+            </td>
+        `;
+        tbody.appendChild(tr);
+    });
 }
 
 async function loadParkingLotGrid() {
