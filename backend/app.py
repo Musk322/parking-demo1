@@ -24,7 +24,8 @@ from backend.routers import (
     violations,
     analytics,
     nosql,
-    security
+    security,
+    auth
 )
 
 app = FastAPI(
@@ -60,6 +61,7 @@ app.include_router(violations.router)
 app.include_router(analytics.router)
 app.include_router(nosql.router)
 app.include_router(security.router)
+app.include_router(auth.router)
 
 # Mount frontend directory for full-stack web application
 FRONTEND_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "frontend")

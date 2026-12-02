@@ -1,0 +1,203 @@
+/* =====================================================================
+   Smart Parking - Additions: Login, QR, Security Command Center
+   ===================================================================== */
+
+/* ---- LOGIN OVERLAY ---- */
+.login-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(7, 11, 20, 0.97);
+    backdrop-filter: blur(16px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 9999;
+    padding: 1rem;
+}
+
+.login-box {
+    background: var(--bg-secondary);
+    border: 1px solid rgba(59, 130, 246, 0.25);
+    border-radius: var(--radius-lg);
+    padding: 2.5rem 2rem;
+    max-width: 540px;
+    width: 100%;
+    box-shadow: 0 0 60px rgba(59, 130, 246, 0.15), var(--shadow-lg);
+    animation: slideInUp 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+@keyframes slideInUp {
+    from { opacity: 0; transform: translateY(32px); }
+    to   { opacity: 1; transform: translateY(0); }
+}
+
+.login-logo {
+    width: 60px;
+    height: 60px;
+    background: linear-gradient(135deg, var(--accent-blue), var(--accent-indigo));
+    border-radius: var(--radius-md);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.75rem;
+    margin: 0 auto 1.25rem;
+    box-shadow: 0 0 24px rgba(59, 130, 246, 0.5);
+}
+
+.login-title {
+    text-align: center;
+    font-size: 1.5rem;
+    font-weight: 800;
+    background: linear-gradient(to right, #fff, #93c5fd);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    margin-bottom: 0.25rem;
+}
+
+.login-sub {
+    text-align: center;
+    font-size: 0.78rem;
+    color: var(--text-muted);
+    margin-bottom: 1.5rem;
+}
+
+/* Role Cards */
+.role-cards {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0.75rem;
+    margin-bottom: 1.5rem;
+}
+
+.role-card {
+    background: rgba(255,255,255,0.03);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    padding: 1rem 0.5rem;
+    text-align: center;
+    cursor: pointer;
+    transition: var(--transition);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.35rem;
+}
+
+.role-card i {
+    font-size: 1.5rem;
+    color: var(--text-secondary);
+    transition: var(--transition);
+}
+
+.role-card span {
+    font-weight: 600;
+    font-size: 0.82rem;
+    color: var(--text-primary);
+}
+
+.role-card small {
+    font-size: 0.65rem;
+    color: var(--text-muted);
+}
+
+.role-card:hover {
+    border-color: var(--accent-blue);
+    background: rgba(59, 130, 246, 0.08);
+    transform: translateY(-2px);
+}
+
+.role-card:hover i {
+    color: var(--accent-blue);
+}
+
+.role-card.active {
+    border-color: var(--accent-indigo);
+    background: rgba(99, 102, 241, 0.15);
+    box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.3);
+}
+
+.role-card.active i {
+    color: var(--accent-indigo);
+}
+
+/* Demo credentials box */
+.demo-cred-box {
+    background: rgba(0,0,0,0.3);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    padding: 0.75rem 1rem;
+    margin-top: 0.75rem;
+    max-height: 160px;
+    overflow-y: auto;
+}
+
+/* ---- HEADER USER BADGE ---- */
+.user-info-badge {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    background: rgba(99, 102, 241, 0.12);
+    border: 1px solid rgba(99, 102, 241, 0.3);
+    border-radius: 50px;
+    padding: 0.4rem 0.75rem;
+    font-size: 0.82rem;
+    color: var(--text-primary);
+}
+
+.user-info-badge i {
+    color: var(--accent-indigo);
+    font-size: 1rem;
+}
+
+.role-tag {
+    background: rgba(99, 102, 241, 0.25);
+    color: #a5b4fc;
+    font-size: 0.65rem;
+    font-weight: 700;
+    padding: 0.1rem 0.4rem;
+    border-radius: 4px;
+    letter-spacing: 0.05em;
+}
+
+.role-tag.role-security { background: rgba(239,68,68,0.2); color: #fca5a5; }
+.role-tag.role-admin    { background: rgba(245,158,11,0.2); color: #fde68a; }
+.role-tag.role-user     { background: rgba(16,185,129,0.2); color: #6ee7b7; }
+
+.btn-logout {
+    background: rgba(239,68,68,0.15);
+    border: 1px solid rgba(239,68,68,0.3);
+    color: #fca5a5;
+    border-radius: 50px;
+    padding: 0.2rem 0.6rem;
+    font-size: 0.72rem;
+    cursor: pointer;
+    transition: var(--transition);
+    white-space: nowrap;
+}
+.btn-logout:hover {
+    background: rgba(239,68,68,0.3);
+}
+
+/* ---- LIVE SLOTS TABLE STATUS COLOR ---- */
+#slotsLiveTable tbody tr:hover { background: rgba(255,255,255,0.03); }
+
+/* ---- QR MODAL STYLES ---- */
+#qrCodeDisplay img,
+#qrCodeDisplay canvas {
+    border-radius: 4px;
+}
+
+/* ---- SECURITY COMMAND CENTER ---- */
+.activity-card {
+    transition: var(--transition);
+}
+.activity-card:hover {
+    transform: translateX(4px);
+    background: rgba(255,255,255,0.03) !important;
+}
+
+/* ---- RESPONSIVE ADJUSTMENTS ---- */
+@media (max-width: 600px) {
+    .role-cards { grid-template-columns: 1fr; }
+    .login-box { padding: 1.5rem 1rem; }
+}

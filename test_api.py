@@ -3,7 +3,7 @@
 # =====================================================================
 
 from backend.database import init_db, reset_database
-from backend.routers import overview, zones_slots, users_vehicles, reservations, gates, visitors, violations, analytics, nosql, security
+from backend.routers import overview, zones_slots, users_vehicles, reservations, gates, visitors, violations, analytics, nosql, security, auth
 from backend.models import DynamicAllocationRequest, EntryCreate, ExitCreate, VisitorPassCreate, SQLInjectionTest
 
 def run_all_tests():
@@ -108,8 +108,48 @@ def run_all_tests():
     assert sec_res["safe"]["injection_succeeded"] is False
     print("SQL Injection benchmark successfully demonstrated vulnerable vs protected behaviors.")
 
+    print("\n--- [TEST 11] Role-Based Login (User / Security / Admin) ---")
+    demos = auth.get_demo_accounts()
+    assert len(demos["user_role"]) >= 1
+    assert len(demos["security_role"]) >= 1
+    assert len(demos["admin_role"]) >= 1
+    u_login = auth.login(auth.LoginRequest(email="user01@example.com", role="user"))
+    s_login = auth.login(auth.LoginRequest(email="user25@example.com", role="security"))
+    a_login = auth.login(auth.LoginRequest(email="user28@example.com", role="admin"))
+    assert u_login["role"] == "user"
+    assert s_login["role"] == "security"
+    assert a_login["role"] == "admin"
+    print(f"Verified 3 portals: {u_login['full_name']} (user), {s_login['full_name']} (security), {a_login['full_name']} (admin)")
+
+    print("\n--- [TEST 12] Live Slots Table Enrichment & QR Verification ---")
+    alloc2 = reservations.dynamic_allocation(DynamicAllocationRequest(
+        user_id=2,
+        vehicle_id=2,
+        zone_id=2,
+        vehicle_type="Car",
+        end_time="2026-12-05 18:00:00"
+    ))
+    all_slots = zones_slots.get_all_slots()
+    reserved_slot = next(s for s in all_slots if s["slot_id"] == alloc2["allocated_slot_id"])
+    assert reserved_slot["slot_status"] == "Reserved", f"Expected Reserved, got {reserved_slot['slot_status']}"
+    assert reserved_slot["vehicle_reg"] is not None
+    assert reserved_slot["reserved_by"] is not None
+    assert reserved_slot["qr_code"] == alloc2["qr_code"]
+    print(f"Verified front-page table slot: {reserved_slot['slot_number']} -> {reserved_slot['slot_status']} by {reserved_slot['reserved_by']} ({reserved_slot['qr_code']})")
+
+    qr_res = security.verify_qr_code(security.QRVerifyRequest(qr_code=alloc2["qr_code"]))
+    assert qr_res["valid"] is True and qr_res["can_enter"] is True
+    vis_qr = security.verify_qr_code(security.QRVerifyRequest(qr_code=f"VIS-PASS-{pass_res['pass_id']:04d}"))
+    assert vis_qr["valid"] is True and vis_qr["can_exit"] is True
+    exit_vis = visitors.update_pass_status(pass_res["pass_id"], status="Expired")
+    assert exit_vis["status"] == "Expired"
+
+    stream = security.get_security_activity_stream(limit=30, event_type="reservation")
+    assert len(stream) >= 1 and all(ev["type"] == "RESERVATION" for ev in stream)
+    print("Security Command Center activity feed & QR verify (reservation + visitor exit) verified!")
+
     print("\n" + "=" * 55)
-    print("🎉 ALL 10 TEST SUITES PASSED WITH 100% SUCCESS!")
+    print("🎉 ALL 12 TEST SUITES PASSED WITH 100% SUCCESS!")
     print("=" * 55)
 
     # Clean up and reset back to 300 records

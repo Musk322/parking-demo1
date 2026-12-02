@@ -89,12 +89,13 @@ def create_reservation(payload: ReservationCreate):
         VALUES (?, ?, ?, ?, ?, 'Booked')
     """, (payload.user_id, payload.vehicle_id, payload.slot_id, payload.start_time, payload.end_time))
 
-    # Mark slot occupied/reserved
-    execute_write("UPDATE parking_slot SET slot_status = 'Occupied' WHERE slot_id = ?", (payload.slot_id,))
+    # Mark slot as Reserved
+    execute_write("UPDATE parking_slot SET slot_status = 'Reserved' WHERE slot_id = ?", (payload.slot_id,))
 
     return {
         "reservation_id": res_id,
         "slot_number": slot["slot_number"],
+        "qr_code": f"PARK-RES-{res_id:04d}",
         "status": "Booked",
         "message": f"Successfully reserved slot {slot['slot_number']}. Transaction committed."
     }
@@ -146,8 +147,8 @@ def dynamic_allocation(payload: DynamicAllocationRequest):
         """, (payload.user_id, payload.vehicle_id, slot_id, start_time, payload.end_time))
         res_id = cur.lastrowid
 
-        # Update slot status
-        cur.execute("UPDATE parking_slot SET slot_status = 'Occupied' WHERE slot_id = ?", (slot_id,))
+        # Update slot status to Reserved
+        cur.execute("UPDATE parking_slot SET slot_status = 'Reserved' WHERE slot_id = ?", (slot_id,))
         conn.commit()
 
         return {
@@ -155,6 +156,7 @@ def dynamic_allocation(payload: DynamicAllocationRequest):
             "reservation_id": res_id,
             "allocated_slot_id": slot_id,
             "allocated_slot_number": slot_number,
+            "qr_code": f"PARK-RES-{res_id:04d}",
             "reservation_status": "Booked",
             "message": f"Dynamic slot allocation succeeded! Allocated slot {slot_number}."
         }

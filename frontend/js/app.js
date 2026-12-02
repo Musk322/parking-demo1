@@ -1,4 +1,4 @@
-// =====================================================================
+﻿// =====================================================================
 // Capstone Assignment: Smart Parking Management & Allocation System
 // Frontend Application Controller
 // Authors: Suman Mishra, Sukhvinder Kaur, Muskan Kumari
@@ -52,6 +52,7 @@ function initTabs() {
             if (target === 'tab-nosql') loadNoSQLData();
             if (target === 'tab-security') loadSecurityData();
             if (target === 'tab-database') loadTableCounts();
+            if (target === 'tab-security-cmd') loadSecurityCmd();
         });
     });
 }
@@ -65,13 +66,16 @@ async function loadDashboard() {
         const resStats = await fetch(`${API_BASE}/api/overview/stats`);
         const stats = await resStats.json();
         document.getElementById('badgeAvailable').innerText = stats.slots.available;
+        const badgeRes = document.getElementById('badgeReserved');
+        if (badgeRes) badgeRes.innerText = stats.slots.reserved ?? 0;
         document.getElementById('badgeOccupied').innerText = stats.slots.occupied;
         document.getElementById('badgeRevenue').innerText = `₹${stats.total_revenue}`;
 
         // Top summary cards
         document.getElementById('statTotalSlots').innerText = stats.slots.total;
         document.getElementById('statAvailableSlots').innerText = stats.slots.available;
-        document.getElementById('statOccupiedSlots').innerText = stats.slots.occupied;
+        const statOcc = document.getElementById('statOccupiedSlots');
+        if (statOcc) statOcc.innerText = stats.slots.occupied;
         document.getElementById('statActiveParked').innerText = stats.active_parked;
         document.getElementById('statActivePasses').innerText = stats.active_passes;
         document.getElementById('statOpenViolations').innerText = stats.open_violations;
@@ -206,6 +210,21 @@ async function loadReserveData() {
         populateSelect('dynVehicleSelect', currentVehicles, v => `${v.registration_number} - ${v.vehicle_type}`, v => v.vehicle_id);
         populateSelect('dynZoneSelect', currentZones, z => z.zone_name, z => z.zone_id);
 
+        // Pre-select logged-in user if role is user
+        if (currentUser && currentUser.user_id) {
+            const resU = document.getElementById('resUserSelect');
+            const dynU = document.getElementById('dynUserSelect');
+            if (resU && [...resU.options].some(o => o.value == currentUser.user_id)) resU.value = currentUser.user_id;
+            if (dynU && [...dynU.options].some(o => o.value == currentUser.user_id)) dynU.value = currentUser.user_id;
+            if (currentUser.vehicles && currentUser.vehicles.length > 0) {
+                const firstVid = currentUser.vehicles[0].vehicle_id;
+                const resV = document.getElementById('resVehicleSelect');
+                const dynV = document.getElementById('dynVehicleSelect');
+                if (resV && [...resV.options].some(o => o.value == firstVid)) resV.value = firstVid;
+                if (dynV && [...dynV.options].some(o => o.value == firstVid)) dynV.value = firstVid;
+            }
+        }
+
         // Load Slots for selected zone
         updateReservationSlots();
 
@@ -241,10 +260,11 @@ function renderReservationsTable(reservations) {
             <td>${r.zone_name} / <strong>${r.slot_number}</strong></td>
             <td>${r.start_time}<br><small style="color:var(--text-muted);">${r.end_time}</small></td>
             <td><span class="status-pill ${r.reservation_status}">${r.reservation_status}</span></td>
-            <td>
+            <td style="display:flex; gap:0.35rem; flex-wrap:wrap;">
+                <button class="btn btn-primary" style="padding:0.25rem 0.5rem; font-size:0.7rem;" onclick="showQRModal('PARK-RES-${String(r.reservation_id).padStart(4,'0')}', 'Parking Reservation Permit', 'Slot ${r.slot_number} (${r.zone_name}) | Vehicle ${r.registration_number}')"><i class="fas fa-qrcode"></i> QR</button>
                 ${r.reservation_status === 'Booked' ? 
                   `<button class="btn btn-secondary" style="padding:0.25rem 0.5rem; font-size:0.7rem;" onclick="cancelBooking(${r.reservation_id})">Cancel</button>` : 
-                  '<span style="color:var(--text-muted);">-</span>'}
+                  ''}
             </td>
         `;
         tbody.appendChild(tr);
@@ -276,6 +296,7 @@ async function handleManualReservation(e) {
             showToast(data.message, 'success');
             loadReserveData();
             loadDashboard();
+            if (data.reservation_id) showQRModal('PARK-RES-' + String(data.reservation_id).padStart(4,'0'), 'Parking Reservation Permit', 'Reservation #' + data.reservation_id + ' confirmed');
         } else {
             showToast(data.detail || 'Reservation error', 'error');
         }
@@ -309,6 +330,7 @@ async function handleDynamicAllocation(e) {
             showToast(data.message, 'success');
             loadReserveData();
             loadDashboard();
+            if (data.reservation_id) showQRModal('PARK-RES-' + String(data.reservation_id).padStart(4,'0'), 'Dynamic Allocation Permit', 'Auto-allocated Reservation #' + data.reservation_id);
         } else {
             showToast(data.detail || 'Allocation failed', 'error');
         }
@@ -479,10 +501,11 @@ async function loadVisitorData() {
                     <td><span class="status-pill">${p.zone_name}</span></td>
                     <td>${p.valid_from}<br><small style="color:var(--text-muted);">${p.valid_until}</small></td>
                     <td><span class="status-pill ${p.pass_status}">${p.pass_status}</span></td>
-                    <td>
+                    <td style="display:flex; gap:0.35rem; flex-wrap:wrap;">
+                        <button class="btn btn-primary" style="padding:0.2rem 0.5rem; font-size:0.7rem;" onclick="showQRModal('VIS-PASS-${String(p.pass_id).padStart(4,'0')}', 'Visitor Pass QR Code', '${p.visitor_name} | ${p.zone_name} (${p.pass_status})')"><i class="fas fa-qrcode"></i> QR</button>
                         ${p.pass_status === 'Issued' ? 
                           `<button class="btn btn-secondary" style="padding:0.2rem 0.5rem; font-size:0.7rem;" onclick="updatePassStatus(${p.pass_id}, 'Used')">Mark Used</button>` : 
-                          '-'}
+                          (p.pass_status === 'Used' ? `<button class="btn btn-danger" style="padding:0.2rem 0.5rem; font-size:0.7rem;" onclick="updatePassStatus(${p.pass_id}, 'Expired')">Mark Exited</button>` : '')}
                     </td>
                 `;
                 tbody.appendChild(tr);
@@ -542,6 +565,7 @@ async function handleIssuePass(e) {
         if (res.ok) {
             showToast(data.message, 'success');
             loadVisitorData();
+            if (data.pass_id) showQRModal('VIS-PASS-' + String(data.pass_id).padStart(4,'0'), 'Visitor Pass QR Code', 'Visitor Pass #' + data.pass_id + ' - Show at gate');
         } else {
             showToast(data.detail || 'Pass creation error', 'error');
         }
@@ -1105,7 +1129,7 @@ function populateSelect(selectId, items, labelFn, valFn) {
 // Init on DOM ready
 document.addEventListener('DOMContentLoaded', () => {
     initTabs();
-    loadDashboard();
+    checkLoginState();
 
     // Set Default Datetime Values
     const now = new Date();
@@ -1121,3 +1145,547 @@ document.addEventListener('DOMContentLoaded', () => {
     const passEnd = new Date(now.getTime() + 8 * 60 * 60 * 1000);
     if (document.getElementById('passValidUntil')) document.getElementById('passValidUntil').value = formatLocal(passEnd);
 });
+
+// =====================================================================
+// NEW ADDITIONS: Login, QR, Security Command Center, Live Slots Table
+// =====================================================================
+
+// -----------------------------------------------------------------------
+// A. AUTH / LOGIN SYSTEM
+// -----------------------------------------------------------------------
+
+let selectedRole = null;
+let currentUser = null;
+
+function selectRole(role) {
+    selectedRole = role;
+    document.querySelectorAll('.role-card').forEach(c => c.classList.remove('active'));
+    const card = document.getElementById('roleCard-' + role);
+    if (card) card.classList.add('active');
+
+    // Prefill demo email based on role
+    const demoEmails = {
+        user: 'user01@example.com',
+        security: 'user25@example.com',
+        admin: 'user28@example.com'
+    };
+    const inp = document.getElementById('loginEmail');
+    if (inp) inp.value = demoEmails[role] || '';
+    document.getElementById('loginError').style.display = 'none';
+}
+
+async function loadDemoCredentials() {
+    try {
+        const res = await fetch(`${API_BASE}/api/auth/demo-accounts`);
+        const data = await res.json();
+        const box = document.getElementById('demoCredBox');
+        if (!box) return;
+        box.style.display = 'block';
+        box.innerHTML = '';
+
+        const sections = [
+            { label: '🧑‍🎓 User Accounts', role: 'user', accounts: (data.user_role || []).slice(0, 4) },
+            { label: '🛡️ Security Staff', role: 'security', accounts: data.security_role || [] },
+            { label: '👑 Admin Accounts', role: 'admin', accounts: data.admin_role || [] }
+        ];
+
+        sections.forEach(sec => {
+            const div = document.createElement('div');
+            div.style.marginBottom = '0.5rem';
+            div.innerHTML = `<strong style="color:#93c5fd; font-size:0.75rem;">${sec.label}:</strong>`;
+            sec.accounts.forEach(a => {
+                const p = document.createElement('p');
+                p.style.cssText = 'font-size:0.72rem; color:#94a3b8; margin:0.15rem 0 0 0.75rem; cursor:pointer;';
+                p.innerHTML = `<i class="fas fa-user" style="color:#64748b;"></i> <span style="color:#e2e8f0;">${a.email}</span> — ${a.full_name} (${a.user_type})`;
+                p.onclick = () => {
+                    selectRole(sec.role);
+                    document.getElementById('loginEmail').value = a.email;
+                };
+                div.appendChild(p);
+            });
+            box.appendChild(div);
+        });
+    } catch(e) {
+        console.error('Could not load demo accounts:', e);
+    }
+}
+
+async function doLogin() {
+    const email = document.getElementById('loginEmail').value.trim();
+    const errEl = document.getElementById('loginError');
+    errEl.style.display = 'none';
+
+    if (!email) {
+        errEl.textContent = 'Please enter your email address.';
+        errEl.style.display = 'block';
+        return;
+    }
+
+    try {
+        const res = await fetch(`${API_BASE}/api/auth/login`, {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ email: email, role: selectedRole || undefined })
+        });
+        const data = await res.json();
+
+        if (!res.ok) {
+            errEl.textContent = data.detail || 'Login failed. Please check your email.';
+            errEl.style.display = 'block';
+            return;
+        }
+
+        // Store session
+        currentUser = data;
+        sessionStorage.setItem('parkingUser', JSON.stringify(data));
+
+        // Update UI
+        onLoginSuccess(data);
+
+    } catch (e) {
+        errEl.textContent = 'Server error — make sure the backend is running.';
+        errEl.style.display = 'block';
+    }
+}
+
+function onLoginSuccess(user) {
+    // Hide login overlay
+    const overlay = document.getElementById('loginOverlay');
+    if (overlay) overlay.style.display = 'none';
+
+    // Show user badge in header
+    const badge = document.getElementById('userInfoBadge');
+    if (badge) badge.style.display = 'flex';
+    const nameEl = document.getElementById('userInfoName');
+    const roleEl = document.getElementById('userInfoRole');
+    if (nameEl) nameEl.textContent = user.full_name;
+    if (roleEl) {
+        roleEl.textContent = user.role.toUpperCase();
+        roleEl.className = 'role-tag role-' + user.role;
+    }
+
+    // Apply role-based tab visibility
+    applyRoleTabVisibility(user.role);
+
+    // Load dashboard
+    loadDashboard();
+    showToast(`Welcome, ${user.full_name}! Logged in as ${user.role}.`, 'success');
+
+    // Start auto-refresh for security stats
+    if (user.role === 'security' || user.role === 'admin') {
+        setInterval(loadSecurityCmd, 30000);
+    }
+}
+
+function applyRoleTabVisibility(role) {
+    // Define which tabs each role can see
+    const roleTabs = {
+        user: ['tab-dashboard', 'tab-reserve', 'tab-gates', 'tab-visitors'],
+        security: ['tab-dashboard', 'tab-gates', 'tab-visitors', 'tab-security-cmd'],
+        admin: ['tab-dashboard', 'tab-reserve', 'tab-gates', 'tab-visitors', 'tab-violations', 'tab-analytics', 'tab-nosql', 'tab-security', 'tab-database', 'tab-security-cmd']
+    };
+
+    const allowedTabs = roleTabs[role] || roleTabs.user;
+
+    // Show/hide tab buttons
+    document.querySelectorAll('.nav-tab').forEach(btn => {
+        const tabId = btn.getAttribute('data-tab');
+        if (allowedTabs.includes(tabId)) {
+            btn.style.display = '';
+        } else {
+            btn.style.display = 'none';
+        }
+    });
+
+    // Show security command tab specially
+    if (role === 'security' || role === 'admin') {
+        document.querySelectorAll('.sec-cmd-tab').forEach(b => b.style.display = '');
+    }
+
+    // Click first visible tab
+    const firstVisible = document.querySelector('.nav-tab:not([style*="display: none"]):not([style*="display:none"])');
+    if (firstVisible) firstVisible.click();
+}
+
+function checkLoginState() {
+    const stored = sessionStorage.getItem('parkingUser');
+    if (stored) {
+        try {
+            currentUser = JSON.parse(stored);
+            onLoginSuccess(currentUser);
+            return;
+        } catch(e) {}
+    }
+    // Show login overlay
+    const overlay = document.getElementById('loginOverlay');
+    if (overlay) overlay.style.display = 'flex';
+}
+
+function doLogout() {
+    sessionStorage.removeItem('parkingUser');
+    currentUser = null;
+    location.reload();
+}
+
+// -----------------------------------------------------------------------
+// B. QR CODE SYSTEM
+// -----------------------------------------------------------------------
+
+let qrInstance = null;
+
+function showQRModal(qrText, title, subtitle) {
+    const modal = document.getElementById('qrModal');
+    if (!modal) return;
+
+    document.getElementById('qrModalTitle').textContent = title;
+    document.getElementById('qrModalSubtitle').textContent = subtitle;
+    document.getElementById('qrCodeText').textContent = qrText;
+
+    // Clear and generate QR
+    const displayEl = document.getElementById('qrCodeDisplay');
+    displayEl.innerHTML = '';
+    if (window.QRCode) {
+        qrInstance = new QRCode(displayEl, {
+            text: qrText,
+            width: 200,
+            height: 200,
+            colorDark: '#000000',
+            colorLight: '#ffffff',
+            correctLevel: QRCode.CorrectLevel.H
+        });
+    } else {
+        displayEl.innerHTML = `<div style="color:#000; font-family:monospace; padding:1rem; font-size:0.9rem;">${qrText}</div>`;
+    }
+
+    document.getElementById('qrDetailsBox').innerHTML = `
+        <strong>QR Code:</strong> <code>${qrText}</code><br>
+        <strong>Format:</strong> ${qrText.startsWith('VIS-PASS') ? 'Visitor Pass' : 'Parking Reservation'}<br>
+        <strong>Instructions:</strong> Show this QR to security at the gate for entry/exit verification.
+    `;
+
+    modal.classList.add('active');
+}
+
+function closeQRModal() {
+    const modal = document.getElementById('qrModal');
+    if (modal) modal.classList.remove('active');
+    qrInstance = null;
+}
+
+function downloadQR() {
+    const canvas = document.querySelector('#qrCodeDisplay canvas');
+    if (canvas) {
+        const link = document.createElement('a');
+        link.download = 'parking-qr.png';
+        link.href = canvas.toDataURL('image/png');
+        link.click();
+        showToast('QR Code downloaded!', 'success');
+    } else {
+        const img = document.querySelector('#qrCodeDisplay img');
+        if (img) {
+            const link = document.createElement('a');
+            link.download = 'parking-qr.png';
+            link.href = img.src;
+            link.click();
+        }
+    }
+}
+
+// -----------------------------------------------------------------------
+// C. LIVE SLOTS TABLE (on Dashboard)
+// -----------------------------------------------------------------------
+
+function renderSlotsTable() {
+    const filter = document.getElementById('slotTableFilter')?.value || 'all';
+    const tbody = document.getElementById('slotsLiveTableBody');
+    if (!tbody || !currentSlots || !currentZones) return;
+
+    tbody.innerHTML = '';
+    const zoneMap = {};
+    currentZones.forEach(z => zoneMap[z.zone_id] = z.zone_name);
+
+    let filtered = currentSlots;
+    if (filter === 'active') {
+        filtered = currentSlots.filter(s => s.slot_status === 'Reserved' || s.slot_status === 'Occupied');
+    } else if (filter !== 'all') {
+        filtered = currentSlots.filter(s => s.slot_status === filter);
+    }
+
+    // Sort Reserved first, then Occupied, then Maintenance, then Available
+    const statusOrder = { Reserved: 0, Occupied: 1, Maintenance: 2, Available: 3 };
+    const sorted = [...filtered].sort((a, b) => {
+        const diff = (statusOrder[a.slot_status] ?? 9) - (statusOrder[b.slot_status] ?? 9);
+        return diff !== 0 ? diff : a.slot_id - b.slot_id;
+    });
+
+    if (sorted.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; color:var(--text-muted); padding:2rem;">No slots found for filter: ${filter}</td></tr>`;
+        return;
+    }
+
+    sorted.forEach(s => {
+        const tr = document.createElement('tr');
+        const statusColor = s.slot_status === 'Available' ? '#34d399' : s.slot_status === 'Occupied' ? '#fb7185' : s.slot_status === 'Reserved' ? '#fbbf24' : '#94a3b8';
+        const icon = s.slot_type === 'Bike' ? '🏍️' : s.slot_type === 'EV' ? '⚡' : '🚗';
+        if (s.slot_status === 'Reserved') {
+            tr.style.background = 'rgba(245, 158, 11, 0.06)';
+        } else if (s.slot_status === 'Occupied') {
+            tr.style.background = 'rgba(244, 63, 94, 0.05)';
+        }
+        tr.innerHTML = `
+            <td><span class="status-pill">${zoneMap[s.zone_id] || 'Zone ' + s.zone_id}</span></td>
+            <td><strong>${s.slot_number}</strong></td>
+            <td>${icon} ${s.slot_type}</td>
+            <td><span class="status-pill ${s.slot_status}" style="color:${statusColor}; font-weight:700;">● ${s.slot_status}</span></td>
+            <td style="color:${s.vehicle_reg ? '#93c5fd' : 'var(--text-muted)'}; font-weight:${s.vehicle_reg ? '600' : '400'};">${s.vehicle_reg || '—'}</td>
+            <td style="color:${s.reserved_by ? 'var(--text-primary)' : 'var(--text-muted)'};">${s.reserved_by || '—'}</td>
+            <td style="font-size:0.75rem; color:var(--text-muted);">${s.updated_at || (s.slot_status === 'Available' ? 'Ready for booking' : 'Active')}</td>
+            <td>
+                ${s.qr_code ? `<button class="btn btn-secondary" style="padding:0.2rem 0.5rem; font-size:0.7rem;" onclick="showQRModal('${s.qr_code}', 'Slot ${s.slot_number} Permit', '${zoneMap[s.zone_id] || ''} | Vehicle: ${s.vehicle_reg || ''}')"><i class="fas fa-qrcode"></i> ${s.qr_code}</button>` : '<span style="color:var(--text-muted);">—</span>'}
+            </td>
+        `;
+        tbody.appendChild(tr);
+    });
+}
+
+// Override loadDashboard to also refresh slots table
+const _origLoadDashboard = loadDashboard;
+
+// -----------------------------------------------------------------------
+// D. SECURITY COMMAND CENTER
+// -----------------------------------------------------------------------
+
+let qrVerifyData = null;
+
+async function loadSecurityCmd() {
+    // Load stats
+    try {
+        const statsRes = await fetch(`${API_BASE}/api/overview/stats`);
+        const stats = await statsRes.json();
+        const sp = document.getElementById('secStatParked');
+        const spv = document.getElementById('secStatPasses');
+        const sv = document.getElementById('secStatViolations');
+        const sa = document.getElementById('secStatAvail');
+        if (sp) sp.textContent = stats.active_parked ?? '-';
+        if (spv) spv.textContent = stats.active_passes ?? '-';
+        if (sv) sv.textContent = stats.open_violations ?? '-';
+        if (sa) sa.textContent = stats.slots?.available ?? '-';
+    } catch(e) {}
+
+    // Load activity stream
+    const filter = document.getElementById('activityFilter')?.value || '';
+    const url = filter ? `${API_BASE}/api/security/activity-stream?event_type=${encodeURIComponent(filter)}` : `${API_BASE}/api/security/activity-stream`;
+
+    try {
+        const res = await fetch(url);
+        const events = await res.json();
+        const container = document.getElementById('activityFeedContainer');
+        if (!container) return;
+
+        if (!Array.isArray(events) || events.length === 0) {
+            container.innerHTML = `<div style="text-align:center; color:var(--text-muted); padding:2rem;"><i class="fas fa-satellite-dish" style="font-size:2rem; display:block; margin-bottom:0.75rem;"></i>No events yet. All activity will appear here.</div>`;
+            return;
+        }
+
+        const typeColors = {
+            RESERVATION: '#6366f1',
+            ENTRY: '#10b981',
+            EXIT: '#f59e0b',
+            VISITOR_PASS: '#06b6d4',
+            VIOLATION: '#ef4444'
+        };
+        const typeIcons = {
+            RESERVATION: 'fa-calendar-check',
+            ENTRY: 'fa-sign-in-alt',
+            EXIT: 'fa-sign-out-alt',
+            VISITOR_PASS: 'fa-id-badge',
+            VIOLATION: 'fa-exclamation-triangle'
+        };
+
+        container.innerHTML = '';
+        events.slice(0, 50).forEach(ev => {
+            const evType = (ev.type || 'EVENT').toUpperCase();
+            const color = typeColors[evType] || '#94a3b8';
+            const icon = typeIcons[evType] || 'fa-circle';
+            const qrCode = ev.qr_code || '';
+
+            const card = document.createElement('div');
+            card.className = 'activity-card';
+            card.style.cssText = `background:var(--bg-card); border-radius:var(--radius-sm); padding:0.75rem 1rem; border:1px solid rgba(255,255,255,0.06); border-left:3px solid ${color};`;
+            card.innerHTML = `
+                <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:0.5rem;">
+                    <div style="display:flex; gap:0.75rem; align-items:center;">
+                        <div style="width:36px; height:36px; background:${color}22; border-radius:50%; display:flex; align-items:center; justify-content:center; border:1px solid ${color}44; flex-shrink:0;">
+                            <i class="fas ${icon}" style="color:${color}; font-size:0.85rem;"></i>
+                        </div>
+                        <div>
+                            <div style="font-weight:600; font-size:0.88rem;">
+                                <span style="color:${color}; text-transform:uppercase; font-size:0.7rem; letter-spacing:0.05em;">${evType}</span>
+                                &bull; ${ev.title || ''}
+                                ${ev.vehicle ? ` — <span style="color:#93c5fd;">${ev.vehicle}</span>` : ''}
+                            </div>
+                            <div style="font-size:0.78rem; color:var(--text-secondary); margin-top:0.15rem;">
+                                ${ev.user ? `<i class="fas fa-user" style="font-size:0.65rem;"></i> ${ev.user}` : ''}
+                                ${ev.details ? ` &bull; ${ev.details}` : ''}
+                            </div>
+                        </div>
+                    </div>
+                    <div style="text-align:right;">
+                        <div style="font-size:0.72rem; color:var(--text-muted);">${ev.timestamp || ''}</div>
+                        <div style="margin-top:0.25rem; display:flex; gap:0.4rem; justify-content:flex-end; align-items:center;">
+                            <span class="status-pill ${ev.badge || ev.status || ''}" style="font-size:0.65rem;">${ev.status || ''}</span>
+                            ${qrCode ? `<button class="btn btn-secondary" style="font-family:monospace; font-size:0.68rem; color:#06b6d4; padding:0.15rem 0.45rem;" onclick="document.getElementById('qrScanInput').value='${qrCode}'; switchToSecCmd(); verifyQRCode();">${qrCode}</button>` : ''}
+                        </div>
+                    </div>
+                </div>
+            `;
+            container.appendChild(card);
+        });
+    } catch(e) {
+        console.error('Activity feed error:', e);
+    }
+}
+
+function switchToSecCmd() {
+    const btn = document.querySelector('.nav-tab[data-tab="tab-security-cmd"]');
+    if (btn) btn.click();
+}
+
+async function verifyQRCode() {
+    const code = document.getElementById('qrScanInput').value.trim().toUpperCase();
+    if (!code) {
+        showToast('Enter a QR code first', 'error');
+        return;
+    }
+
+    const resultEl = document.getElementById('qrVerifyResult');
+    const actionsEl = document.getElementById('qrQuickActions');
+    resultEl.innerHTML = `<span style="color:#94a3b8;"><i class="fas fa-spinner fa-spin"></i> Verifying ${code}...</span>`;
+    actionsEl.style.display = 'none';
+    qrVerifyData = null;
+
+    try {
+        const res = await fetch(`${API_BASE}/api/security/verify-qr`, {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ qr_code: code })
+        });
+        const data = await res.json();
+        qrVerifyData = data;
+
+        const isValid = data.valid === true;
+        const statusColor = isValid ? '#34d399' : '#fb7185';
+        const statusIcon = isValid ? 'fa-check-circle' : 'fa-times-circle';
+        const statusText = isValid ? `✅ VALID (${data.status})` : `❌ INVALID (${data.status || 'DENIED'})`;
+
+        let detailsHtml = '';
+        if (data.details && typeof data.details === 'object') {
+            detailsHtml = Object.entries(data.details)
+                .map(([k, v]) => `<strong>${k}:</strong> ${v}<br>`)
+                .join('');
+        }
+
+        resultEl.innerHTML = `
+            <div style="padding:1rem; background:${isValid ? 'rgba(16,185,129,0.08)' : 'rgba(239,68,68,0.08)'}; border:1px solid ${statusColor}44; border-radius:var(--radius-sm);">
+                <div style="color:${statusColor}; font-weight:700; font-size:1rem; margin-bottom:0.5rem;">
+                    <i class="fas ${statusIcon}"></i> ${statusText}
+                </div>
+                <div style="font-size:0.82rem; color:var(--text-secondary); line-height:1.6;">
+                    ${data.title ? `<strong style="color:#fff;">${data.title}</strong><br>` : ''}
+                    <strong>QR Code:</strong> <code style="color:#93c5fd;">${data.qr_code || code}</code><br>
+                    <strong>Type:</strong> ${data.type}<br>
+                    ${detailsHtml}
+                    ${data.message ? `<strong>Message:</strong> ${data.message}` : ''}
+                </div>
+            </div>
+        `;
+
+        if (isValid && (data.can_enter || data.can_exit)) {
+            actionsEl.style.display = 'block';
+            const entryBtn = document.getElementById('qrEntryBtn');
+            const exitBtn = document.getElementById('qrExitBtn');
+            if (entryBtn) {
+                entryBtn.style.display = data.can_enter ? '' : 'none';
+                entryBtn.innerHTML = data.type === 'VISITOR_PASS'
+                    ? '<i class="fas fa-sign-in-alt"></i> Authorize Visitor Entry (Mark Pass Used)'
+                    : '<i class="fas fa-sign-in-alt"></i> Authorize Vehicle Entry & Occupy Slot';
+            }
+            if (exitBtn) {
+                exitBtn.style.display = data.can_exit ? '' : 'none';
+                exitBtn.innerHTML = data.type === 'VISITOR_PASS'
+                    ? '<i class="fas fa-sign-out-alt"></i> Authorize Visitor Exit (Complete Pass)'
+                    : '<i class="fas fa-sign-out-alt"></i> Process Vehicle Exit & Release Slot';
+            }
+        }
+
+    } catch(e) {
+        resultEl.innerHTML = `<div style="color:#fb7185;"><i class="fas fa-exclamation-triangle"></i> Error: ${e.message}</div>`;
+    }
+}
+
+async function qrLogEntry() {
+    if (!qrVerifyData) return;
+    try {
+        if (qrVerifyData.type === 'VISITOR_PASS') {
+            const res = await fetch(`${API_BASE}/api/visitors/passes/${qrVerifyData.pass_id}/status?status=Used`, { method: 'PUT' });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.detail || 'Failed to update pass');
+            showToast(data.message || 'Visitor entry logged!', 'success');
+        } else {
+            const res = await fetch(`${API_BASE}/api/gates/entry`, {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({
+                    vehicle_id: qrVerifyData.vehicle_id,
+                    gate_name: 'Main Gate',
+                    reservation_id: qrVerifyData.reservation_id
+                })
+            });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.detail || 'Entry failed');
+            showToast(data.message || 'Vehicle entry authorized via QR!', 'success');
+        }
+        await verifyQRCode();
+        await loadSecurityCmd();
+        await loadDashboard();
+    } catch (e) {
+        showToast(e.message || 'QR entry error', 'error');
+    }
+}
+
+async function qrLogExit() {
+    if (!qrVerifyData) return;
+    try {
+        if (qrVerifyData.type === 'VISITOR_PASS') {
+            const res = await fetch(`${API_BASE}/api/visitors/passes/${qrVerifyData.pass_id}/status?status=Expired`, { method: 'PUT' });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.detail || 'Failed to complete visitor exit');
+            showToast(`Visitor Exit Verified! ${data.message}`, 'success');
+        } else {
+            const res = await fetch(`${API_BASE}/api/gates/exit`, {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({
+                    entry_id: qrVerifyData.entry_id,
+                    reservation_id: qrVerifyData.reservation_id
+                })
+            });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.detail || 'Exit failed');
+            showToast(data.message || 'Exit processed & slot released via QR!', 'success');
+        }
+        await verifyQRCode();
+        await loadSecurityCmd();
+        await loadDashboard();
+    } catch (e) {
+        showToast(e.message || 'QR exit error', 'error');
+    }
+}
+
+// Also refresh slots table when loadDashboard is done
+const _origLoadParkingLotGrid = loadParkingLotGrid;
+async function loadParkingLotGrid() {
+    await _origLoadParkingLotGrid.apply(this, arguments);
+    renderSlotsTable();
+}
+

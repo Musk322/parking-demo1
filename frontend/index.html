@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
@@ -11,9 +11,56 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
     <!-- Chart.js -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- QR Code Generator -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
     <link rel="stylesheet" href="/static/css/styles.css">
+    <link rel="stylesheet" href="/static/css/additions.css">
 </head>
 <body>
+
+    <!-- ============================================================ -->
+    <!-- LOGIN OVERLAY                                                 -->
+    <!-- ============================================================ -->
+    <div id="loginOverlay" class="login-overlay">
+        <div class="login-box">
+            <div class="login-logo"><i class="fas fa-parking"></i></div>
+            <h2 class="login-title">Smart Parking System</h2>
+            <p class="login-sub">K.R. Mangalam University &bull; ETCCMS304 Capstone</p>
+
+            <div class="role-cards">
+                <div class="role-card" onclick="selectRole('user')" id="roleCard-user">
+                    <i class="fas fa-user-graduate"></i>
+                    <span>User Portal</span>
+                    <small>Student / Employee / Resident</small>
+                </div>
+                <div class="role-card" onclick="selectRole('security')" id="roleCard-security">
+                    <i class="fas fa-shield-alt"></i>
+                    <span>Security Portal</span>
+                    <small>Gate Staff / Security Officer</small>
+                </div>
+                <div class="role-card" onclick="selectRole('admin')" id="roleCard-admin">
+                    <i class="fas fa-crown"></i>
+                    <span>Admin Portal</span>
+                    <small>System Administrator</small>
+                </div>
+            </div>
+
+            <div class="login-form-area">
+                <div class="form-group">
+                    <label>Email Address</label>
+                    <input type="email" id="loginEmail" class="form-control" placeholder="e.g. user01@example.com">
+                </div>
+                <div id="demoCredBox" class="demo-cred-box" style="display:none;"></div>
+                <button class="btn btn-primary" style="width:100%; margin-top:1rem;" onclick="doLogin()">
+                    <i class="fas fa-sign-in-alt"></i> Sign In
+                </button>
+                <button class="btn btn-secondary" style="width:100%; margin-top:0.5rem; font-size:0.8rem;" onclick="loadDemoCredentials()">
+                    <i class="fas fa-info-circle"></i> Show Demo Accounts
+                </button>
+            </div>
+            <p id="loginError" style="color:#fb7185; font-size:0.82rem; margin-top:0.75rem; text-align:center; display:none;"></p>
+        </div>
+    </div>
 
     <!-- App Header -->
     <header class="app-header">
@@ -29,6 +76,12 @@
             </div>
 
             <div class="header-badges">
+                <div id="userInfoBadge" class="user-info-badge" style="display:none;">
+                    <i class="fas fa-user-circle"></i>
+                    <span id="userInfoName">-</span>
+                    <span id="userInfoRole" class="role-tag">-</span>
+                    <button class="btn-logout" onclick="doLogout()"><i class="fas fa-sign-out-alt"></i> Logout</button>
+                </div>
                 <div class="university-tag">
                     <i class="fas fa-graduation-cap"></i>
                     <span>B.Tech CSE Core • Sem III</span>
@@ -36,6 +89,10 @@
                 <div class="badge-item avail">
                     <span class="num" id="badgeAvailable">0</span>
                     <span class="lbl">Available</span>
+                </div>
+                <div class="badge-item res" style="border-color: rgba(245, 158, 11, 0.35);">
+                    <span class="num" id="badgeReserved" style="color: var(--status-reserved);">0</span>
+                    <span class="lbl">Reserved</span>
                 </div>
                 <div class="badge-item occ">
                     <span class="num" id="badgeOccupied">0</span>
@@ -59,6 +116,7 @@
             <button class="nav-tab" data-tab="tab-nosql"><i class="fas fa-leaf"></i> 7. MongoDB NoSQL</button>
             <button class="nav-tab" data-tab="tab-security"><i class="fas fa-shield-alt"></i> 8. Security & RBAC</button>
             <button class="nav-tab" data-tab="tab-database"><i class="fas fa-database"></i> 9. Database (300 Rows)</button>
+            <button class="nav-tab sec-cmd-tab" data-tab="tab-security-cmd" style="display:none; background:linear-gradient(135deg,rgba(239,68,68,0.25),rgba(99,102,241,0.2)); border-color:rgba(239,68,68,0.5);"><i class="fas fa-broadcast-tower"></i> &#x1F6E1; Security Command</button>
         </nav>
     </header>
 
@@ -135,6 +193,41 @@
 
                 <!-- 2D Slot Visualizer Output -->
                 <div id="zonesGridContainer"></div>
+            </div>
+
+            <!-- LIVE SLOTS STATUS TABLE -->
+            <div class="card" style="margin-top:2rem;">
+                <div class="card-title">
+                    <span><i class="fas fa-table text-blue"></i> Live Slot Status Table (All Zones — Reserved / Occupied / Available)</span>
+                    <div style="display:flex;gap:0.5rem;align-items:center;flex-wrap:wrap;">
+                        <select id="slotTableFilter" class="form-control" style="width:190px; padding:0.3rem 0.6rem; font-size:0.8rem;" onchange="renderSlotsTable()">
+                            <option value="all">All Slots (Reserved First)</option>
+                            <option value="active">Reserved &amp; Occupied Only</option>
+                            <option value="Reserved">Reserved Only</option>
+                            <option value="Occupied">Occupied Only</option>
+                            <option value="Available">Available Only</option>
+                            <option value="Maintenance">Maintenance</option>
+                        </select>
+                        <button class="btn btn-secondary" style="padding:0.3rem 0.75rem; font-size:0.75rem;" onclick="loadDashboard()"><i class="fas fa-sync-alt"></i> Refresh</button>
+                    </div>
+                </div>
+                <div class="table-responsive">
+                    <table id="slotsLiveTable">
+                        <thead>
+                            <tr>
+                                <th>Zone</th>
+                                <th>Slot #</th>
+                                <th>Type</th>
+                                <th>Status</th>
+                                <th>Vehicle Reg</th>
+                                <th>Reserved / Parked By</th>
+                                <th>Schedule / Updated</th>
+                                <th>QR Permit</th>
+                            </tr>
+                        </thead>
+                        <tbody id="slotsLiveTableBody"></tbody>
+                    </table>
+                </div>
             </div>
         </section>
 
@@ -959,6 +1052,101 @@
             </div>
         </section>
 
+        <!-- ============================================================ -->
+        <!-- TAB 10: Security Command Center                               -->
+        <!-- ============================================================ -->
+        <section id="tab-security-cmd" class="tab-pane">
+            <div class="section-header">
+                <div>
+                    <h2><i class="fas fa-broadcast-tower" style="color:#ef4444;"></i> Security Command Center</h2>
+                    <p>Live activity feed from all events &bull; QR code scanner &bull; Gate control for security staff</p>
+                </div>
+                <div style="display:flex;gap:0.75rem;">
+                    <button class="btn btn-secondary" onclick="loadSecurityCmd()"><i class="fas fa-sync-alt"></i> Refresh Feed</button>
+                </div>
+            </div>
+
+            <div class="grid-2" style="margin-bottom:2rem;">
+                <!-- QR Scanner / Verifier -->
+                <div class="card" style="border-color:rgba(239,68,68,0.4); background:rgba(30,10,10,0.5);">
+                    <div class="card-title">
+                        <span><i class="fas fa-qrcode" style="color:#ef4444;"></i> QR Code Verifier</span>
+                        <span class="status-pill Occupied">Gate Entry/Exit</span>
+                    </div>
+                    <p style="font-size:0.8rem; color:var(--text-secondary); margin-bottom:1rem;">
+                        Type or paste the QR code shown by the visitor/user. Format: <code>VIS-PASS-XXXX</code> or <code>PARK-RES-XXXX</code>
+                    </p>
+                    <div class="form-group">
+                        <label>QR Code Input</label>
+                        <div style="display:flex;gap:0.5rem;">
+                            <input type="text" id="qrScanInput" class="form-control" placeholder="e.g. VIS-PASS-0001 or PARK-RES-0001" style="font-family:monospace; letter-spacing:0.05em;">
+                            <button class="btn btn-danger" onclick="verifyQRCode()" style="white-space:nowrap;"><i class="fas fa-search"></i> Verify</button>
+                        </div>
+                        <div style="display:flex;gap:0.4rem;flex-wrap:wrap;margin-top:0.5rem;font-size:0.72rem;align-items:center;">
+                            <span style="color:var(--text-muted);">Quick Test:</span>
+                            <button type="button" class="btn btn-secondary" style="padding:0.15rem 0.5rem;font-size:0.7rem;" onclick="document.getElementById('qrScanInput').value='PARK-RES-0001';verifyQRCode();">PARK-RES-0001</button>
+                            <button type="button" class="btn btn-secondary" style="padding:0.15rem 0.5rem;font-size:0.7rem;" onclick="document.getElementById('qrScanInput').value='VIS-PASS-0001';verifyQRCode();">VIS-PASS-0001</button>
+                        </div>
+                    </div>
+                    <div id="qrVerifyResult" style="margin-top:1rem;"></div>
+                    <div id="qrQuickActions" style="margin-top:1rem; display:none;">
+                        <button id="qrEntryBtn" class="btn btn-success" style="display:none; width:100%; margin-bottom:0.5rem;" onclick="qrLogEntry()"><i class="fas fa-sign-in-alt"></i> Authorize & Log Entry</button>
+                        <button id="qrExitBtn" class="btn btn-danger" style="display:none; width:100%;" onclick="qrLogExit()"><i class="fas fa-sign-out-alt"></i> Process Exit</button>
+                    </div>
+                </div>
+
+                <!-- Activity Feed Controls -->
+                <div class="card" style="border-color:rgba(99,102,241,0.4); background:rgba(15,12,45,0.5);">
+                    <div class="card-title">
+                        <span><i class="fas fa-stream" style="color:var(--accent-indigo);"></i> Security Stats</span>
+                    </div>
+                    <div class="grid-2" style="gap:1rem; margin-bottom:1rem;">
+                        <div style="text-align:center; padding:1rem; background:rgba(16,185,129,0.1); border-radius:var(--radius-sm); border:1px solid rgba(16,185,129,0.3);">
+                            <div style="font-size:1.75rem; font-weight:800; color:#34d399;" id="secStatParked">-</div>
+                            <div style="font-size:0.75rem; color:var(--text-muted);">Currently Parked</div>
+                        </div>
+                        <div style="text-align:center; padding:1rem; background:rgba(99,102,241,0.1); border-radius:var(--radius-sm); border:1px solid rgba(99,102,241,0.3);">
+                            <div style="font-size:1.75rem; font-weight:800; color:#818cf8;" id="secStatPasses">-</div>
+                            <div style="font-size:0.75rem; color:var(--text-muted);">Active Passes</div>
+                        </div>
+                        <div style="text-align:center; padding:1rem; background:rgba(239,68,68,0.1); border-radius:var(--radius-sm); border:1px solid rgba(239,68,68,0.3);">
+                            <div style="font-size:1.75rem; font-weight:800; color:#fb7185;" id="secStatViolations">-</div>
+                            <div style="font-size:0.75rem; color:var(--text-muted);">Open Violations</div>
+                        </div>
+                        <div style="text-align:center; padding:1rem; background:rgba(245,158,11,0.1); border-radius:var(--radius-sm); border:1px solid rgba(245,158,11,0.3);">
+                            <div style="font-size:1.75rem; font-weight:800; color:#fbbf24;" id="secStatAvail">-</div>
+                            <div style="font-size:0.75rem; color:var(--text-muted);">Slots Available</div>
+                        </div>
+                    </div>
+                    <p style="font-size:0.75rem; color:var(--text-muted); text-align:center; margin-top:0.5rem;">
+                        <i class="fas fa-clock"></i> Auto-refreshes every 30 seconds
+                    </p>
+                </div>
+            </div>
+
+            <!-- Live Activity Feed -->
+            <div class="card">
+                <div class="card-title">
+                    <span><i class="fas fa-rss" style="color:#ef4444;"></i> Live Activity Feed (All Events → Security)</span>
+                    <div style="display:flex;gap:0.5rem;align-items:center;">
+                        <select id="activityFilter" class="form-control" style="width:160px; padding:0.3rem 0.6rem; font-size:0.8rem;" onchange="loadSecurityCmd()">
+                            <option value="">All Event Types</option>
+                            <option value="reservation">Reservations</option>
+                            <option value="entry">Gate Entries</option>
+                            <option value="exit">Gate Exits</option>
+                            <option value="visitor_pass">Visitor Passes</option>
+                            <option value="violation">Violations</option>
+                        </select>
+                    </div>
+                </div>
+                <div id="activityFeedContainer" style="display:flex; flex-direction:column; gap:0.75rem; max-height:600px; overflow-y:auto; padding-right:0.5rem;">
+                    <div style="text-align:center; color:var(--text-muted); padding:2rem;">
+                        <i class="fas fa-satellite-dish" style="font-size:2rem; margin-bottom:0.75rem; display:block;"></i>
+                        Loading activity stream...
+                    </div>
+                </div>
+            </div>
+        </section>
     </main>
 
     <!-- Slot Detail / Status Modal -->
@@ -986,6 +1174,20 @@
         </div>
     </div>
 
+    <!-- QR Code Modal -->
+    <div id="qrModal" class="modal-overlay">
+        <div class="modal-card" style="max-width:420px; text-align:center;">
+            <div class="card-title">
+                <span><i class="fas fa-qrcode" style="color:var(--accent-indigo);"></i> <span id="qrModalTitle">Parking QR Permit</span></span>
+                <button class="btn btn-secondary" style="padding:0.2rem 0.5rem;" onclick="closeQRModal()">&times;</button>
+            </div>
+            <p id="qrModalSubtitle" style="font-size:0.82rem; color:var(--text-secondary); margin-bottom:1rem;"></p>
+            <div id="qrCodeDisplay" style="display:flex; justify-content:center; margin:1rem 0; padding:1rem; background:#fff; border-radius:var(--radius-md); width:fit-content; margin-left:auto; margin-right:auto;"></div>
+            <div id="qrCodeText" style="font-family:monospace; font-size:0.9rem; color:var(--accent-cyan); background:rgba(6,182,212,0.1); padding:0.5rem 1rem; border-radius:var(--radius-sm); margin-bottom:1rem;"></div>
+            <div id="qrDetailsBox" style="font-size:0.8rem; color:var(--text-secondary); text-align:left; background:var(--bg-secondary); padding:0.75rem 1rem; border-radius:var(--radius-sm); margin-bottom:1rem;"></div>
+            <button class="btn btn-primary" onclick="downloadQR()" style="width:100%;"><i class="fas fa-download"></i> Download QR Code</button>
+        </div>
+    </div>
     <!-- Toast Container -->
     <div id="toastContainer" class="toast-container"></div>
 

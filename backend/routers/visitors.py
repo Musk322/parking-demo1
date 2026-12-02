@@ -8,6 +8,7 @@ from fastapi import APIRouter, HTTPException, Query
 from typing import Optional
 from backend.database import query_all, query_one, execute_write
 from backend.models import VisitorCreate, VisitorPassCreate
+from backend.mongo_service import mongo_service
 
 router = APIRouter(prefix="/api/visitors", tags=["Visitor Management"])
 
@@ -91,9 +92,31 @@ def issue_visitor_pass(payload: VisitorPassCreate):
 
 @router.put("/passes/{pass_id}/status")
 def update_pass_status(pass_id: int, status: str = Query(..., pattern="^(Used|Expired|Cancelled|Issued)$")):
-    p = query_one("SELECT * FROM visitor_pass WHERE pass_id = ?", (pass_id,))
+    p = query_one("""
+        SELECT p.*, v.full_name AS visitor_name, z.zone_name
+        FROM visitor_pass p
+        JOIN visitor v ON v.visitor_id = p.visitor_id
+        JOIN parking_zone z ON z.zone_id = p.zone_id
+        WHERE p.pass_id = ?
+    """, (pass_id,))
     if not p:
         raise HTTPException(status_code=404, detail="Pass not found")
 
     execute_write("UPDATE visitor_pass SET pass_status = ? WHERE pass_id = ?", (status, pass_id))
-    return {"message": f"Pass #{pass_id} status updated to {status}."}
+
+    try:
+        ev_type = "exit" if status == "Expired" else ("entry" if status == "Used" else "visitor_update")
+        mongo_service.insert_event({
+            "vehicle_reg": f"VIS-PASS-{pass_id:04d}",
+            "zone": p["zone_name"],
+            "event_type": ev_type,
+            "gate": "Visitor Gate",
+            "timestamp": dt.datetime.utcnow().isoformat() + "Z",
+            "tags": ["visitor", status.lower(), "qr_verified"],
+            "verified": True,
+            "metadata": {"pass_id": pass_id, "visitor": p["visitor_name"], "status": status}
+        })
+    except Exception:
+        pass
+
+    return {"pass_id": pass_id, "status": status, "message": f"Pass #{pass_id:04d} ({p['visitor_name']}) updated to {status}."}

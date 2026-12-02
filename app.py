@@ -16,6 +16,7 @@ import sqlite3
 # Ensure database is initialized
 from backend.database import init_db, DB_FILE, query_all, execute_write
 from backend.mongo_service import mongo_service
+from backend.routers import auth as auth_router, security as sec_router, zones_slots as zones_router
 
 init_db()
 
@@ -26,6 +27,52 @@ st.sidebar.caption("DBMS Capstone • K.R. Mangalam University")
 st.sidebar.markdown("**Group Members:**\n- Suman Mishra (2501010308)\n- Sukhvinder Kaur (2501010272)\n- Muskan Kumari (2501010265)")
 st.sidebar.markdown("**Supervisor:** Deepika Garg")
 
+# ---------------- Role-Based Login Gate ----------------
+if "parking_user" not in st.session_state:
+    st.session_state.parking_user = None
+
+if not st.session_state.parking_user:
+    st.title("🔐 Smart Parking Role-Based Login")
+    st.caption("Select your portal (User / Security Staff / Admin) or enter your registered email.")
+
+    col_u, col_s, col_a = st.columns(3)
+    with col_u:
+        st.info("🧑‍🎓 **User Portal**\nStudents, Employees, Residents\nDemo: `user01@example.com`")
+        if st.button("Quick Login: User", use_container_width=True):
+            st.session_state.parking_user = auth_router.login(auth_router.LoginRequest(email="user01@example.com", role="user"))
+            st.rerun()
+    with col_s:
+        st.warning("🛡️ **Security Portal**\nGate Staff & QR Verifiers\nDemo: `user25@example.com`")
+        if st.button("Quick Login: Security", use_container_width=True):
+            st.session_state.parking_user = auth_router.login(auth_router.LoginRequest(email="user25@example.com", role="security"))
+            st.rerun()
+    with col_a:
+        st.error("👑 **Admin Portal**\nFull System & DB Control\nDemo: `user28@example.com`")
+        if st.button("Quick Login: Admin", use_container_width=True):
+            st.session_state.parking_user = auth_router.login(auth_router.LoginRequest(email="user28@example.com", role="admin"))
+            st.rerun()
+
+    st.divider()
+    with st.form("st_login_form"):
+        portal_choice = st.selectbox("Portal Role", ["user", "security", "admin"])
+        email_input = st.text_input("Email Address", value="user01@example.com")
+        submitted = st.form_submit_button("Sign In")
+        if submitted:
+            try:
+                user_obj = auth_router.login(auth_router.LoginRequest(email=email_input, role=portal_choice))
+                st.session_state.parking_user = user_obj
+                st.rerun()
+            except Exception as exc:
+                st.error(f"Login failed: {exc}")
+    st.stop()
+
+logged_user = st.session_state.parking_user
+user_role = logged_user["role"]
+st.sidebar.success(f"Logged in: **{logged_user['full_name']}** (`{user_role.upper()}`)")
+if st.sidebar.button("🚪 Logout"):
+    st.session_state.parking_user = None
+    st.rerun()
+
 db_mode = st.sidebar.selectbox("Database Engine", ["SQLite (Zero-Config Default)", "MySQL 8.0 (Local Server)"])
 
 mysql_user = "root"
@@ -34,18 +81,37 @@ if db_mode == "MySQL 8.0 (Local Server)":
     mysql_user = st.sidebar.text_input("MySQL User", value="root")
     mysql_pass = st.sidebar.text_input("MySQL Password", type="password")
 
-page = st.sidebar.radio("Navigation", [
-    "1. Availability Dashboard",
-    "2. Reserve a Slot",
-    "3. Vehicle Entry",
-    "4. Vehicle Exit & Fee",
-    "5. Visitor Passes",
-    "6. Violations & Transactions",
-    "7. SQL Analytics & Reports",
-    "8. MongoDB NoSQL Events",
-    "9. SQL Injection & Security",
-    "10. 300-Row Database Verification"
-])
+all_pages = {
+    "user": [
+        "1. Availability Dashboard",
+        "2. Reserve a Slot",
+        "3. Vehicle Entry",
+        "4. Vehicle Exit & Fee",
+        "5. Visitor Passes",
+    ],
+    "security": [
+        "1. Availability Dashboard",
+        "3. Vehicle Entry",
+        "4. Vehicle Exit & Fee",
+        "5. Visitor Passes",
+        "11. Security Command & QR Verify",
+    ],
+    "admin": [
+        "1. Availability Dashboard",
+        "2. Reserve a Slot",
+        "3. Vehicle Entry",
+        "4. Vehicle Exit & Fee",
+        "5. Visitor Passes",
+        "6. Violations & Transactions",
+        "7. SQL Analytics & Reports",
+        "8. MongoDB NoSQL Events",
+        "9. SQL Injection & Security",
+        "10. 300-Row Database Verification",
+        "11. Security Command & QR Verify",
+    ]
+}
+
+page = st.sidebar.radio("Navigation", all_pages.get(user_role, all_pages["user"]))
 
 def get_db_connection():
     if db_mode == "MySQL 8.0 (Local Server)" and mysql_pass:
@@ -107,6 +173,11 @@ if page.startswith("1."):
             ORDER BY s.slot_id
         """, (int(zid),))
         st.dataframe(slots_df, use_container_width=True)
+
+    st.subheader("📋 Live Slot Status Table (All Zones — Reserved / Occupied / Available)")
+    enriched_slots = zones_router.get_all_slots()
+    if enriched_slots:
+        st.dataframe(pd.DataFrame(enriched_slots), use_container_width=True)
 
 # ---------------- 2. Reserve ----------------
 elif page.startswith("2."):
@@ -473,6 +544,24 @@ elif page.startswith("9."):
             res = run_query(safe_sql, (inj_input,))
             st.success(f"🛡️ SECURED: {len(res)} rows returned. Treated input as scalar data, blocking injection.")
             st.dataframe(res)
+
+# ---------------- 11. Security Command & QR Verify ----------------
+elif page.startswith("11."):
+    st.title("🛡️ Security Command Center & QR Verifier")
+    st.caption("All campus parking reservations, gate entries/exits, visitor passes, and violations feed here in real time.")
+
+    qr_code = st.text_input("Scan / Enter QR Code (e.g. PARK-RES-0001 or VIS-PASS-0001)", value="VIS-PASS-0001")
+    if st.button("Verify QR Code"):
+        res = sec_router.verify_qr_code(sec_router.QRVerifyRequest(qr_code=qr_code))
+        if res.get("valid"):
+            st.success(res.get("message"))
+        else:
+            st.error(res.get("message"))
+        st.json(res)
+
+    st.subheader("📡 Live Security Activity Stream")
+    stream = sec_router.get_security_activity_stream(limit=50)
+    st.dataframe(pd.DataFrame(stream), use_container_width=True)
 
 # ---------------- 10. 300-Row Database Verification ----------------
 else:

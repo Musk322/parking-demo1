@@ -69,14 +69,69 @@ def get_all_slots(
     if zone_id:
         sql += " AND s.zone_id = ?"
         params.append(zone_id)
-    if slot_type:
+    if isinstance(slot_type, str) and slot_type:
         sql += " AND s.slot_type = ?"
         params.append(slot_type)
-    if slot_status:
+    if isinstance(slot_status, str) and slot_status:
         sql += " AND s.slot_status = ?"
         params.append(slot_status)
     sql += " ORDER BY s.zone_id, s.slot_id"
-    return query_all(sql, tuple(params))
+    slots = query_all(sql, tuple(params))
+
+    # Enrich with latest active reservation or active parked entry details
+    active_reservations = query_all("""
+        SELECT r.slot_id, r.reservation_id, r.start_time, r.end_time,
+               v.registration_number, u.full_name
+        FROM reservation r
+        JOIN vehicle v ON v.vehicle_id = r.vehicle_id
+        JOIN parking_user u ON u.user_id = r.user_id
+        WHERE r.reservation_status = 'Booked'
+        ORDER BY r.reservation_id DESC
+    """)
+    res_by_slot = {}
+    for r in active_reservations:
+        if r["slot_id"] not in res_by_slot:
+            res_by_slot[r["slot_id"]] = r
+
+    active_entries = query_all("""
+        SELECT r.slot_id, e.entry_id, e.entry_time, e.gate_name,
+               v.registration_number, u.full_name
+        FROM entry_log e
+        LEFT JOIN exit_log x ON x.entry_id = e.entry_id
+        JOIN vehicle v ON v.vehicle_id = e.vehicle_id
+        JOIN parking_user u ON u.user_id = v.user_id
+        LEFT JOIN reservation r ON r.reservation_id = e.reservation_id
+        WHERE x.exit_id IS NULL AND r.slot_id IS NOT NULL
+        ORDER BY e.entry_id DESC
+    """)
+    entry_by_slot = {}
+    for e in active_entries:
+        if e["slot_id"] not in entry_by_slot:
+            entry_by_slot[e["slot_id"]] = e
+
+    for s in slots:
+        sid = s["slot_id"]
+        if sid in entry_by_slot and s["slot_status"] == "Occupied":
+            e = entry_by_slot[sid]
+            s["vehicle_reg"] = e["registration_number"]
+            s["reserved_by"] = e["full_name"]
+            s["updated_at"] = f"Entered: {e['entry_time']} ({e['gate_name']})"
+            s["qr_code"] = res_by_slot[sid]["reservation_id"] if sid in res_by_slot else None
+            if sid in res_by_slot:
+                s["qr_code"] = f"PARK-RES-{res_by_slot[sid]['reservation_id']:04d}"
+        elif sid in res_by_slot and s["slot_status"] in ("Reserved", "Occupied"):
+            r = res_by_slot[sid]
+            s["vehicle_reg"] = r["registration_number"]
+            s["reserved_by"] = r["full_name"]
+            s["updated_at"] = f"{r['start_time']} to {r['end_time']}"
+            s["qr_code"] = f"PARK-RES-{r['reservation_id']:04d}"
+        else:
+            s["vehicle_reg"] = None
+            s["reserved_by"] = None
+            s["updated_at"] = None
+            s["qr_code"] = None
+
+    return slots
 
 @router.put("/slots/{slot_id}/status")
 def update_slot_status(slot_id: int, payload: SlotStatusUpdate):
